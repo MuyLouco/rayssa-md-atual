@@ -13,6 +13,7 @@ const estado = {
   watchdog: null,      // interval do watchdog
   metodo: null,        // "qr" | "pairing"
   encerrando: false,   // encerramento solicitado pelo processo/host
+  timerInvalidacao: null, // atraso para distinguir logout real de Stop/Restart do host
 };
 
 function setSocket(sock) {
