@@ -10,7 +10,8 @@
   "scripts": {
     "start": "node src/start-all.js",
     "painel": "node src/painel-api.js",
-    "check": "find src rayssa-bridge/src rayssa-bridge/bot -type f \\( -name '*.js' -o -name '*.cjs' \\) -print0 | xargs -0 -n1 node --check && node --check start-all.js"
+    "check": "find src rayssa-bridge/src rayssa-bridge/bot -type f \\( -name '*.js' -o -name '*.cjs' \\) -print0 | xargs -0 -n1 node --check && node --check start-all.js",
+    "prestart": "npm ci --prefix rayssa-bridge"
   },
   "dependencies": {
     "@hapi/boom": "^10.0.1",
