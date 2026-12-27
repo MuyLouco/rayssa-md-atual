@@ -69,6 +69,8 @@ function encerrar(sinal) {
   // Marca isso antes de chamar end(), para o evento "close" não invalidar a sessão.
   estado.encerrando = true;
   estado.reconectando = false;
+  if (estado.timerInvalidacao) clearTimeout(estado.timerInvalidacao);
+  estado.timerInvalidacao = null;
   limparWatchdog();
 
   try {
