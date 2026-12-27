@@ -4,9 +4,6 @@
 //   Segredos são lidos do ambiente e nunca ficam versionados.
 // ════════════════════════════════════════════════════════
 
-// CloudPaniel API (IA, fun, etc)
-export const TOKEN_CP = String(process.env.CLOUDPANEL_TOKEN || '').trim()
-
 // SystemZone — API usada pelos comandos de IA (!nano, !nano2, !ia / menção ao bot)
 export const SYS_API_BASE = 'https://systemzone.store'
 export const SYS_API_KEY  = 'freekey'   // <- troque pela sua apikey paga se tiver uma
