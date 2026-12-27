@@ -118,9 +118,29 @@ async function joinGroupVerified(conn, inviteCode) {
 }
 
 async function getGroups() {
-  const conn = getSocket();
+  const conn = getSocket() || global.conn;
   if (!conn) throw new Error('Socket do WhatsApp ainda não está disponível.');
-  const obj = await conn.groupFetchAllParticipating();
+  if (typeof conn.groupFetchAllParticipating !== 'function') {
+    throw new Error('A sessão do WhatsApp ainda não disponibilizou a consulta de grupos.');
+  }
+
+  // Logo após a conexão, o WhatsApp pode ainda estar sincronizando os grupos.
+  // Faz novas leituras curtas antes de devolver uma lista vazia ao painel.
+  let obj = {};
+  let lastError = null;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      obj = await conn.groupFetchAllParticipating();
+      if (obj && Object.keys(obj).length) break;
+    } catch (err) {
+      lastError = err;
+    }
+    if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 900));
+  }
+  if ((!obj || !Object.keys(obj).length) && lastError) {
+    throw new Error(`Não foi possível carregar os grupos do WhatsApp: ${String(lastError.message || lastError).slice(0, 180)}`);
+  }
+
   return Object.entries(obj || {}).map(([jid, meta]) => ({
     jid,
     name: String(meta?.subject || 'Grupo sem nome').trim(),
