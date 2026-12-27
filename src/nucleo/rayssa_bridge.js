@@ -86,7 +86,9 @@ export function iniciarRayssaBridge({ onSiteEvent = async () => {} } = {}) {
       try {
         if (raw.length > 9 * 1024 * 1024) throw new Error('Evento maior que o limite.');
         const event = JSON.parse(raw.toString());
-        await onSiteEvent(event);
+        // Falhas em listeners auxiliares do site não podem bloquear os comandos do painel.
+        try { await onSiteEvent(event); }
+        catch (err) { logger.warn(`[BRIDGE] Listener do site falhou: ${err?.message || err}`); }
         if (event.type === 'bridge.ping') { send('bridge.pong', { message: `Rayssa recebeu: ${event.payload?.message || ''}` }); return; }
         if (event.type === 'control.invoke') { await invoke(event); return; }
         await handleLegacy(event);
