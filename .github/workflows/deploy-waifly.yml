@@ -1,0 +1,94 @@
+name: Deploy Rayssa MD na Waifly
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rayssa-md-waifly-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar repositório
+        uses: actions/checkout@v4
+
+      - name: Preparar pacote de implantação
+        shell: bash
+        run: |
+          set -euo pipefail
+          zip -qr deploy.zip . \
+            -x '.git/*' '.github/*' \
+               'node_modules/*' '**/node_modules/*' \
+               'auth/*' '**/auth/*' \
+               'dados/*' '**/dados/*' \
+               'database/*' '**/database/*' \
+               '.env' '.env.*' '**/.env' '**/.env.*' \
+               'config.json' '**/config.json' \
+               '*.sqlite' '*.sqlite3' '*.db' '*.db-shm' '*.db-wal' \
+               '*.log' 'deploy.zip'
+          test -s deploy.zip
+
+      - name: Enviar pacote para a Waifly
+        env:
+          WIFLY_API_TOKEN: ${{ secrets.WIFLY_API_TOKEN }}
+          WIFLY_SERVER_ID: ${{ secrets.WIFLY_SERVER_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [ -z "${WIFLY_API_TOKEN:-}" ] || [ -z "${WIFLY_SERVER_ID:-}" ]; then
+            echo "::error::Faltam os secrets WIFLY_API_TOKEN ou WIFLY_SERVER_ID."
+            exit 1
+          fi
+
+          API="https://panel.waifly.com/api/client/servers/${WIFLY_SERVER_ID}"
+          AUTH="Authorization: Bearer ${WIFLY_API_TOKEN}"
+          ACCEPT="Accept: Application/vnd.pterodactyl.v1+json"
+
+          echo "Validando acesso à API e solicitando URL temporária de upload..."
+          curl --fail-with-body --silent --show-error \
+            -H "${AUTH}" -H "${ACCEPT}" \
+            "${API}/files/upload?directory=%2F" \
+            -o upload-response.json
+
+          UPLOAD_URL="$(jq -r '.attributes.url // empty' upload-response.json)"
+          if [ -z "${UPLOAD_URL}" ]; then
+            echo "::error::A Waifly não retornou uma URL de upload válida."
+            cat upload-response.json
+            exit 1
+          fi
+
+          echo "Enviando pacote..."
+          curl --fail-with-body --silent --show-error \
+            -X POST -F "files=@deploy.zip" \
+            "${UPLOAD_URL}&directory=%2F"
+
+          echo "Extraindo arquivos na raiz do servidor..."
+          curl --fail-with-body --silent --show-error \
+            -X POST -H "${AUTH}" -H "${ACCEPT}" \
+            -H "Content-Type: application/json" \
+            --data '{"root":"/","file":"deploy.zip"}' \
+            "${API}/files/decompress"
+
+          echo "Removendo o pacote temporário..."
+          curl --fail-with-body --silent --show-error \
+            -X POST -H "${AUTH}" -H "${ACCEPT}" \
+            -H "Content-Type: application/json" \
+            --data '{"root":"/","files":["deploy.zip"]}' \
+            "${API}/files/delete"
+
+          echo "Solicitando reinicialização do servidor..."
+          curl --fail-with-body --silent --show-error \
+            -X POST -H "${AUTH}" -H "${ACCEPT}" \
+            -H "Content-Type: application/json" \
+            --data '{"signal":"restart"}' \
+            "${API}/power"
+
+          echo "Deploy enviado. Verifique o console da Waifly para confirmar a inicialização.";
