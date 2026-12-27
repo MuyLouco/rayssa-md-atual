@@ -17,7 +17,9 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Instalar dependencias
+      - name: Instalar dependencias do bot
         run: npm ci
-      - name: Verificar sintaxe JavaScript
+      - name: Instalar dependencias do Bridge
+        run: npm ci --prefix rayssa-bridge
+      - name: Verificar sintaxe do bot e do Bridge
         run: npm run check
