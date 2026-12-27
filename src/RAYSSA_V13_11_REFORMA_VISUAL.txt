@@ -1,0 +1,36 @@
+RAYSSA V13.11 — REFORMA VISUAL
+
+Objetivo:
+mudar SOMENTE a estrutura visual, mantendo as frases e regras do bot.
+
+Mudanças:
+- removido o cabeçalho fixo "╭━━━ 🩷 RAY MD" de respostas comuns;
+- wrapReply deixou de criar caixa e agora apenas normaliza visuais antigos;
+- caixas antigas são convertidas automaticamente quando passam por ctx.reply;
+- removidas bordas laterais repetitivas (│, ├›, ┃) dos helpers principais;
+- box() agora usa título + divisor, sem rodapé obrigatório;
+- ajudantes/visual.js reformulado;
+- RAY CITY textLayout reformulado no mesmo padrão;
+- menus enviados como legenda de foto também passam pelo normalizador;
+- mensagem de prefixo/comando inexistente foi limpa sem alterar suas frases;
+- "RAYSSA MD" continua podendo aparecer onde é conteúdo explícito/menu,
+  mas não é mais enfiado automaticamente em toda resposta.
+
+Exemplo antigo:
+╭━━━ 🩷 RAY MD
+│
+├› ╭── 🩷 RAYSSA MD ...
+...
+
+Exemplo novo:
+❌ Você enviou só o prefixo `#`.
+💡 Nenhum comando parecido encontrado.
+
+📖 Use `#menu` para ver
+todos os comandos disponíveis.
+
+Padrão de card:
+🎂 ANIVERSÁRIO
+━━━━━━━━━━━━━━
+
+conteúdo...

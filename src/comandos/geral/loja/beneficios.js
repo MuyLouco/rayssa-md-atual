@@ -1,0 +1,86 @@
+import { wrapReply } from "../../../nucleo/ui_visual.js";
+
+
+
+const SUPORTE_NUM = String(process.env.SUPORTE_NUM || "559991412263").replace(/\D/g, "");
+
+export default {
+  nome:    "beneficios",
+  aliases: ["beneficio", "porquecontratar", "motivos", "benefits"],
+  desc:    "Mostra todos os benefícios de ter a Rayssa MD no seu grupo",
+
+  executar: async (ctx) => {
+    const p = ctx.prefixo || "!";
+
+    const texto = [
+      `╭━━━ 🤖 *POR QUE TER A RAYSSA MD?*`,
+      `│`,
+      `├› Conheça tudo o que a Rayssa faz pelo`,
+      `├› seu grupo e por que vale a pena ter ela!`,
+      `│`,
+      `┣━━━ 🛡️ *SEGURANÇA & MODERAÇÃO*`,
+      `├› 🚫 Anti-link: bloqueia links não autorizados`,
+      `├› 🔇 Anti-flood: controla spam automático`,
+      `├› 🔞 Anti-conteúdo: filtra mídias indesejadas`,
+      `├› 📵 Anti-fake: bloqueia números suspeitos`,
+      `├› 🛑 Anti-palavrão: filtra linguagem ofensiva`,
+      `├› 👮 Proteção *24h* mesmo sem admins ativos`,
+      `├› 🔒 O grupo fica seguro enquanto você descansa`,
+      `│`,
+      `┣━━━ 👋 *BOAS-VINDAS & GESTÃO*`,
+      `├› 🎉 Mensagem de boas-vindas personalizada`,
+      `├› 🚪 Aviso de saída de membros`,
+      `├› 🎂 Lembrete de aniversários do grupo`,
+      `├› 👑 Promoção/remoção de admins`,
+      `├› 🔇 Mutar/desmutar membros`,
+      `├› 📋 Listar admins ativos`,
+      `│`,
+      `┣━━━ 🎮 *ENTRETENIMENTO & ENGAJAMENTO*`,
+      `├› 💞 Sistema de casamento/namoro entre membros`,
+      `├› 📊 Enquetes interativas no grupo`,
+      `├› 🏆 Ranking de membros mais ativos`,
+      `├› 📈 Estatísticas de atividade do grupo`,
+      `├› 🎭 Comandos de diversão e interação`,
+      `├› 😺 Fotos aleatórias e conteúdo divertido`,
+      `│`,
+      `┣━━━ 🎵 *DOWNLOADS & MÍDIA*`,
+      `├› 🎵 Baixar músicas do YouTube (${p}play)`,
+      `├› 🎬 Baixar vídeos do TikTok (${p}tiktok)`,
+      `├› 📸 Baixar do Instagram (${p}instagram)`,
+      `├› 🖼️ Criar figurinhas de imagens (${p}sticker)`,
+      `├› 🎞️ Converter sticker para imagem (${p}toimg)`,
+      `├› 🎤 Transcrever áudios em texto (${p}totext)`,
+      `├› 🌅 Remover fundo de imagem (${p}rvfundo)`,
+      `│`,
+      `┣━━━ 📝 *ORGANIZAÇÃO & UTILITÁRIOS*`,
+      `├› 📌 Sistema de notas salvas no grupo`,
+      `├› ⚽ Notícias e resultados de futebol`,
+      `├› 💵 Cotação de dólar, euro e Bitcoin`,
+      `├› 🕐 Modo AFK (avisar quando estiver ausente)`,
+      `├› 📣 Citar e mencionar todos os membros`,
+      `│`,
+      `┣━━━ 🤖 *INTELIGÊNCIA ARTIFICIAL*`,
+      `├› 🧠 IA para conversas e dúvidas (vip)`,
+      `├› 🎨 Geração de imagens por IA (vip)`,
+      `├› 🔍 Consultas diversas avançadas (vip)`,
+      `│`,
+      `┣━━━ 🚀 *SEMPRE EVOLUINDO*`,
+      `├› 🔄 Atualizações constantes e melhorias`,
+      `├› ✨ Novos comandos lançados regularmente`,
+      `├› 🎯 Funcionalidades inéditas a caminho`,
+      `├› 💬 Suporte ativo e atencioso`,
+      `├› 🏅 Desenvolvido com carinho pela equipe`,
+      `├›   *Muylouco Labs* 🩷`,
+      `│`,
+      `┣━━━ 💳 *COMO CONTRATAR?*`,
+      `├› 🆓 Teste grátis: \`${p}cortesia\``,
+      `├› 📦 Ver planos: \`${p}alugar\``,
+      `├› 🛍️ Loja completa: \`${p}lojaray\``,
+      `│`,
+      `├› 💬 Suporte wa.me/${SUPORTE_NUM}`,
+      `╰› _© Muylouco Labs · Rayssa MD 🩷_`,
+    ].join("\n");
+
+    await ctx.reply(wrapReply(texto));
+  },
+};

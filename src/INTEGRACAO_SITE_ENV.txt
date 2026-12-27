@@ -1,0 +1,10 @@
+INTEGRACAO RAYSSA-MD ↔ SITE
+
+A bridge já vem configurada para conectar em: wss://api.rayssamd.shop
+Configure BOT_API_KEY como variável de ambiente no bot e no serviço Bridge, usando o mesmo valor aleatório nos dois serviços.
+
+Não precisa adicionar variáveis na Waifly para estes dois itens.
+
+Substitua somente a pasta src do bot e reinicie o processo. NÃO substitua dados/, config.json, sessão, package.json ou node_modules.
+
+IMPORTANTE: o backend em api.rayssamd.shop também precisa estar publicado e ativo. Nunca grave a BOT_API_KEY no código ou no Git; configure-a como segredo nos dois serviços.

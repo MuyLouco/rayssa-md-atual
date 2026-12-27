@@ -1,0 +1,34 @@
+RAY CITY V11 — FAZENDA + GERENTE POR HORAS
+
+FASE 1
+- Fazenda com armazém, sementes, canteiros, produção e venda.
+- Gerente trabalha somente na fazenda.
+- Contratos: 1h, 3h e 6h.
+- O jogador compra/abastece insumos e faz upgrades manualmente.
+- A gerente planta, colhe, guarda e vende até a porcentagem autorizada.
+- A gerente gera lucro real, mas usa insumos reais e tem salário.
+- Mercado/produção têm variação calculada pelo motor do RPG.
+- Armazém cheio, falta de sementes e oportunidade de mercado podem exigir decisão do jogador.
+- Empresa e investimentos permanecem manuais nesta fase; a Rayssa apenas mostra relatórios.
+
+ANTIRATE-LIMIT
+- Trabalho offline é simulado localmente por timestamps; não chama IA minuto a minuto.
+- Frases naturais de fazenda/gerente/relatórios são interceptadas antes do provedor de IA.
+- Relatórios são montados a partir do estado real do SQLite/RPG.
+- A IA genérica não recebe histórico gigante do trabalho da gerente.
+
+EXEMPLOS
+#fazenda
+#fazenda sementes
+#fazenda abastecer milho 30
+#fazenda plantar milho 2
+#fazenda colher
+#fazenda vender milho tudo
+#gerente contratar 3h
+#gerente venda 50
+#gerente relatorio
+
+Rayssa relatório da fazenda
+Rayssa contrata a gerente por 3 horas
+Rayssa pode vender 50% da produção
+Rayssa pode vender o excedente

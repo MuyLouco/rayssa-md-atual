@@ -1,0 +1,27 @@
+RAYSSA V13.13 — JOGO DA VELHA PvP TRAVADO
+
+Modo solo:
+#velha
+- continua abrindo o Rich XO da Rayssa Arcade.
+- sem alteração no HTML do jogo solo.
+
+Modo duelo:
+#velha @pessoa
+- cria convite apenas para a pessoa marcada.
+- somente ela pode responder sim/não.
+- ao aceitar, X = desafiante e O = desafiado.
+- jogadas são 1..9 sem prefixo.
+- TODA jogada é validada no backend da Rayssa.
+- terceiro membro não consegue alterar o tabuleiro.
+- terceiro que tentar jogar recebe aviso de partida bloqueada.
+- validação de turno: nem um dos dois consegue jogar na vez do outro.
+- casa ocupada é rejeitada.
+- uma única velha por grupo.
+- #stopvelha pode ser usado pelos jogadores; admin/dono também pode destravar.
+- inatividade continua usando o timeout central do sistema de jogos.
+- compatível com identificação por número/LID para identidade e menções.
+
+IMPORTANTE:
+O HTML Rich do WhatsApp não fornece ao bot uma identidade autenticada de quem
+tocou em uma célula. Por isso, o PvP remoto usa o backend do bot para as jogadas.
+Isso evita um "bloqueio visual" falso e garante que só os dois escolhidos joguem.

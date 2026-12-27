@@ -1,0 +1,6 @@
+RAY CITY V13.1 — FIX GATILHO RAY
+
+- Ray e Rayssa agora usam gatilho robusto, inclusive com pontuação e caracteres invisíveis do WhatsApp.
+- O parser remove somente a primeira chamada pelo nome, preservando expressões como "Ray City" na pergunta.
+- #ray também abre a Central Rayssa como alias de #rayssa.
+- Log [IA_TRIGGER] mostra quando a chamada por nome foi detectada.

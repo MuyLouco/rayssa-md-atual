@@ -1,0 +1,32 @@
+RAY CITY V13 — AGENTE IA REAL
+
+Resumo
+- Ray/Rayssa usa IA real para entender dúvidas e pedidos do RPG.
+- Dúvidas sobre qualquer parte do RAY CITY não exigem contrato.
+- Ações administrativas exigem o contrato correspondente ativo.
+- Toda ação proposta pela IA é validada pelo motor do RPG antes de alterar SQLite/Gold/estoque.
+- A IA nunca recebe histórico gigante do grupo: recebe pergunta atual + estado compacto + conhecimento relevante.
+- Máximo de uma ação/ferramenta por mensagem.
+- Trabalho offline continua local, sem chamadas de IA por minuto.
+
+Contratos
+Patrimônio: 1h 700 | 3h 1800 | 6h 3000 Gold
+Financeiro: 1h 450 | 3h 1100 | 6h 1800 Gold
+Investimentos: 1h 600 | 3h 1500 | 6h 2500 Gold
+
+Exemplos
+Ray como compro uma picareta?
+Ray como posso deixar você cuidando do meu dinheiro?
+Ray cuida do meu dinheiro por 3h
+Ray relatório dos investimentos
+Ray melhore minha fazenda
+Ray abasteça a fazenda com 30 milho
+Ray deposite 10000 no banco
+Ray invista 10000 na Reserva City
+
+Proteções
+- Sem contrato: explica como fazer, mas não executa ações administrativas protegidas.
+- Pergunta informativa não vira gasto acidental.
+- Limites, saldo, nível, reserva, orçamento e pré-requisitos continuam validados localmente.
+- Se o provedor de IA falhar, comandos básicos continuam com fallback local.
+- Contrato vencido recebe catch-up final até o horário real do vencimento antes de encerrar.

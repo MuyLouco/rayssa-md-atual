@@ -1,0 +1,152 @@
+// RAY CITY — empregos sem XP/nível.
+
+export const PROFESSIONS = {
+  entregador: {
+    name: "Entregador",
+    emoji: "🛵",
+    requirement: "Livre",
+    requiredJobs: 0,
+    requiredGoldTotal: 0,
+    goldMin: 180,
+    goldMax: 520,
+    phrases: [
+      "fez umas entregas pela cidade e GANHOU {gold} no fim do corre.",
+      "rodou a City entregando pedido e GANHOU {gold}.",
+      "fechou uma rota rápida de entregas e GANHOU {gold}.",
+    ],
+  },
+  atendente: {
+    name: "Atendente",
+    emoji: "🛒",
+    requirement: "5 trabalhos",
+    requiredJobs: 5,
+    requiredGoldTotal: 0,
+    goldMin: 230,
+    goldMax: 620,
+    phrases: [
+      "atendeu clientes no comércio e GANHOU {gold}.",
+      "segurou o balcão no horário movimentado e GANHOU {gold}.",
+      "resolveu uns pedidos na loja e GANHOU {gold}.",
+    ],
+  },
+  ajudante_mercado: {
+    name: "Ajudante de mercado",
+    emoji: "📦",
+    requirement: "10 trabalhos",
+    requiredJobs: 10,
+    requiredGoldTotal: 0,
+    goldMin: 280,
+    goldMax: 700,
+    phrases: [
+      "organizou o estoque do mercado e GANHOU {gold}.",
+      "carregou caixas no mercado e GANHOU {gold}.",
+      "ajudou na correria do mercado e GANHOU {gold}.",
+    ],
+  },
+  auxiliar_oficina: {
+    name: "Auxiliar de oficina",
+    emoji: "🔧",
+    requirement: "20 trabalhos",
+    requiredJobs: 20,
+    requiredGoldTotal: 0,
+    goldMin: 350,
+    goldMax: 850,
+    phrases: [
+      "ajudou numa oficina lotada e GANHOU {gold}.",
+      "separou peças e agilizou um conserto, GANHANDO {gold}.",
+      "pegou um serviço pesado na oficina e GANHOU {gold}.",
+    ],
+  },
+  seguranca: {
+    name: "Segurança",
+    emoji: "🛡️",
+    requirement: "R$ 10.000 Gold total",
+    requiredJobs: 0,
+    requiredGoldTotal: 10_000,
+    goldMin: 400,
+    goldMax: 950,
+    phrases: [
+      "fez segurança num evento da City e GANHOU {gold}.",
+      "controlou uma confusão na porta e GANHOU {gold}.",
+      "segurou um turno tranquilo de segurança e GANHOU {gold}.",
+    ],
+  },
+  cozinheiro: {
+    name: "Cozinheiro",
+    emoji: "👨‍🍳",
+    requirement: "35 trabalhos",
+    requiredJobs: 35,
+    requiredGoldTotal: 0,
+    goldMin: 500,
+    goldMax: 1100,
+    phrases: [
+      "preparou pedidos no horário de pico e GANHOU {gold}.",
+      "mandou bem na cozinha da City e GANHOU {gold}.",
+      "fechou um pedido grande e GANHOU {gold}.",
+    ],
+  },
+  mecanico: {
+    name: "Mecânico",
+    emoji: "⚙️",
+    requirement: "R$ 25.000 Gold total",
+    requiredJobs: 0,
+    requiredGoldTotal: 25_000,
+    goldMin: 550,
+    goldMax: 1250,
+    phrases: [
+      "resolveu um defeito complicado e GANHOU {gold}.",
+      "fez uma revisão caprichada e GANHOU {gold}.",
+      "pegou um serviço raro na oficina e GANHOU {gold}.",
+    ],
+  },
+  comerciante: {
+    name: "Comerciante",
+    emoji: "🏪",
+    requirement: "R$ 50.000 Gold total",
+    requiredJobs: 0,
+    requiredGoldTotal: 50_000,
+    goldMin: 700,
+    goldMax: 1500,
+    phrases: [
+      "fechou boas vendas no comércio e GANHOU {gold}.",
+      "virou o dia negociando na City e GANHOU {gold}.",
+      "comprou barato, vendeu melhor e GANHOU {gold}.",
+    ],
+  },
+  tecnico: {
+    name: "Técnico",
+    emoji: "🔌",
+    requirement: "70 trabalhos",
+    requiredJobs: 70,
+    requiredGoldTotal: 0,
+    goldMin: 750,
+    goldMax: 1650,
+    phrases: [
+      "fez uma instalação difícil e GANHOU {gold}.",
+      "arrumou um problema técnico na City e GANHOU {gold}.",
+      "atendeu um chamado urgente e GANHOU {gold}.",
+    ],
+  },
+  empresario: {
+    name: "Empresário",
+    emoji: "💼",
+    requirement: "R$ 100.000 Gold total",
+    requiredJobs: 0,
+    requiredGoldTotal: 100_000,
+    goldMin: 1000,
+    goldMax: 2200,
+    phrases: [
+      "fechou um contrato grande na City e GANHOU {gold}.",
+      "movimentou seus negócios e GANHOU {gold}.",
+      "assinou uma parceria pesada e GANHOU {gold}.",
+    ],
+  },
+};
+
+export const professionConfig = {
+  cooldownMinutes: 3,
+  dailyLimit: 999,
+  changeCost: 1_000,
+};
+
+export default professionConfig;

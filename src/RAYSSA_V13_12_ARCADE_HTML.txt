@@ -1,0 +1,32 @@
+RAYSSA V13.12 — RAYSSA ARCADE
+
+Novos jogos Rich HTML:
+- #memoria / #memory / #memorymatch
+- #dino / #dinorunner / #dinossauro
+
+Jogo substituído:
+- #velha agora é o Rich XO do Takeshi enviado pelo usuário.
+- aliases mantidos: #jogodavelha, #jdv
+- aliases extras: #richxo, #velharich
+- antigo sistema de convite/jogada por mensagens foi removido da velha.
+
+Infra:
+- novo helper comandos/geral/jogos/_htmlGame.js
+- usa Rich Response GenAI HTML dentro do WhatsApp
+- envio via generateWAMessageFromContent + relayMessage
+- fallback de envio cru
+- resposta de erro amigável para clientes sem suporte
+
+Visual:
+- jogos rebrandados para RAYSSA ARCADE
+- Memory Match com 8 pares
+- Dino Runner com recorde local
+- Jogo da Velha com modo contra IA e modo 2 jogadores
+
+Menus:
+- nova seção RAYSSA ARCADE no #menubrincadeiras
+- #jogos passa a mostrar os 3 jogos locais
+- #info conhece velha/memoria/dino
+
+Base:
+- preserva integralmente a reforma visual V13.11.

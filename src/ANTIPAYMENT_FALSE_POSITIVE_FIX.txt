@@ -1,0 +1,9 @@
+RAYSSA — ANTI-PAYMENT FALSE POSITIVE FIX
+
+- stub=2 + participant + participantAlt + addressingMode NÃO é mais prova de payment invisível.
+- Envelope vazio/pairwise sem payment explícito é apenas diagnóstico.
+- Não fecha grupo, não apaga, não dá warn e não remove usuário por essa heurística sozinha.
+- Citação vazia/indecifrável não confirma payment.
+- Registry não corrobora envelope unreadable como payment.
+- Payment explícito continua sendo detectado normalmente.
+- Logs: [ANTI-PAYMENT][RAW-SUSPEITO-SEM-PUNICAO] / [SUSPEITO-SEM-PUNICAO].

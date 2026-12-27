@@ -1,0 +1,114 @@
+import "dotenv/config";
+import dotenv from "dotenv";
+import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+
+import { createConnection } from "./nucleo/connection.js";
+import { iniciarTestHtmlServer } from "./nucleo/testhtml_server.js";
+import { carregarComandos } from "./comandos/handler.js";
+import { db } from "./banco/db.js";
+import { logger } from "./ferramentas/logger.js";
+import { iniciarRayssaBridge } from "./nucleo/rayssa_bridge.js";
+import { estado, limparWatchdog } from "./nucleo/conexao/estado.js";
+
+const ROOT = path.dirname(fileURLToPath(import.meta.url));
+const BACKEND_DIR = path.resolve(ROOT, "../rayssa-bridge");
+const BACKEND_FILE = path.join(BACKEND_DIR, "src/server.js");
+
+// Carrega as configurações do backend sem sobrescrever
+// variáveis que já foram carregadas pelo projeto principal.
+dotenv.config({
+  path: path.join(BACKEND_DIR, ".env")
+});
+
+let rayssaBridge = null;
+let backend = null;
+let encerrando = false;
+
+process.on("unhandledRejection", motivo => {
+  logger.error(`Promise não tratada: ${motivo?.message || motivo}`);
+});
+
+process.on("uncaughtException", err => {
+  logger.error(`Exceção não capturada: ${err?.stack || err?.message || err}`);
+});
+
+function iniciarBackend() {
+  if (!process.env.BOT_API_KEY) {
+    throw new Error("BOT_API_KEY não configurada. Verifique o .env do rayssa-bridge.");
+  }
+
+  backend = spawn(process.execPath, [BACKEND_FILE], {
+    cwd: BACKEND_DIR,
+    env: {
+      ...process.env,
+      PORT: process.env.RAYSSA_SITE_PORT || "27306"
+    },
+    stdio: ["ignore", "inherit", "inherit"]
+  });
+
+  backend.on("error", err => {
+    logger.error(`[BACKEND] Falha ao iniciar: ${err.message}`);
+  });
+
+  backend.on("exit", (code, signal) => {
+    logger.error(`[BACKEND] Encerrado: código=${code}, sinal=${signal}`);
+    backend = null;
+  });
+
+  logger.info("[BACKEND] Inicialização solicitada.");
+}
+
+function encerrar(sinal) {
+  if (encerrando) return;
+  encerrando = true;
+
+  logger.warn(`Encerrando (${sinal})...`);
+  // O fechamento do socket durante Stop/Restart da hospedagem é intencional.
+  // Marca isso antes de chamar end(), para o evento "close" não invalidar a sessão.
+  estado.encerrando = true;
+  estado.reconectando = false;
+  limparWatchdog();
+
+  try {
+    rayssaBridge?.stop?.();
+  } catch {}
+
+  try {
+    backend?.kill("SIGTERM");
+  } catch {}
+
+  try {
+    global.conn?.end?.(new Error(sinal));
+  } catch {}
+
+  try {
+    db.close();
+  } catch {}
+
+  process.exit(0);
+}
+
+process.on("SIGINT", () => encerrar("SIGINT"));
+process.on("SIGTERM", () => encerrar("SIGTERM"));
+
+async function main() {
+  if (process.env.TESTHTML_PUBLIC_URL) {
+    iniciarTestHtmlServer(process.env.TESTHTML_PUBLIC_URL);
+  }
+
+  iniciarBackend();
+
+  await carregarComandos();
+  await createConnection();
+
+  rayssaBridge = iniciarRayssaBridge();
+
+  logger.info("[BOOT] Rayssa inicializada.");
+}
+
+main().catch(err => {
+  logger.error(`[BOOT] Falha ao iniciar: ${err?.stack || err?.message || err}`);
+  encerrar("BOOT_ERROR");
+});

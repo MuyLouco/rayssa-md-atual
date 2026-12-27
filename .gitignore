@@ -1,0 +1,35 @@
+# Dependencies and generated files
+node_modules/
+**/node_modules/
+.cache/
+.npm/
+*.log
+npm-debug.log*
+
+# Runtime state, WhatsApp sessions and databases
+auth/
+dados/
+database/
+**/auth/
+**/dados/
+**/database/
+*.sqlite
+*.sqlite3
+*.db
+*.db-shm
+*.db-wal
+
+# Private configuration and credentials
+.env
+.env.*
+!.env.example
+config.json
+mercado\ pago.json
+dados.pay
+rclone-mount-config.json
+.rayssa-md/
+
+# Local/editor/OS files
+.DS_Store
+Thumbs.db
+.vscode/

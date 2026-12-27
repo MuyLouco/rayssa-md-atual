@@ -1,0 +1,165 @@
+import { wrapReply as __rmd_wrap } from "../../nucleo/ui_visual.js";
+import { bold as __rmd_bold } from "../../nucleo/ui_visual.js";
+import { getDonos, listBanned, getDonoPrincipal } from "../../banco/db.js";
+import { enviarMenu } from "../../ajudantes/menu_foto.js";
+
+
+
+
+
+
+
+const H = (emoji, titulo) => `╭┈ׅׄ┉ׅ━━ׁ۫━፝֟━̷━𑁁━${emoji}━𑁁━፝֟━̷━ׁ۫━━┉ֹׅ┈ׅ╮
+┃֪࣪𝆺᮫𝅥   𓆩${emoji} *${String(titulo).toUpperCase()}* ${emoji}𓆪`;
+const C = (emoji) => `╰ׅ┈ׅׄ┉ׅ━━ׁ۫━፝֟━̷━𑁁━${emoji}━𑁁━፝֟━̷━ׁ۫━━┉ֹׅ┈ׅ╯`;
+const I = (cmd) => `┃֪࣪𝆺᮫𝅥✧ ${String(cmd).trim().split(/\s+/)[0]}`;
+
+export default {
+  nome: "menudono", aliases: ["dmenu", "donocmds"],
+  executar: async (ctx) => {
+    if (!ctx.eDono)
+      return ctx.reply(__rmd_wrap("👑 Este menu é exclusivo do meu dono."));
+
+    const p     = ctx.prefixo;
+    const donos = getDonos().length;
+    const bans  = listBanned().length;
+    const princ = getDonoPrincipal();
+
+    const texto = [
+      `𑁍༺ 👑 𝐌𝐄𝐍𝐔 𝐃𝐎𝐍𝐎 ༻𑁍`,
+      `├› ⭐ wa.me/${princ}`,
+      `├› 👑 Donos: ${donos}   🚫 Banidos: ${bans}`,
+      ``,
+      H(`⚙️`, `CONFIGURAÇÕES`),
+      I(`${p}novoprefixo (símbolo)`),
+      I(`${p}visualizar`),
+      I(`${p}botoes`),
+      I(`${p}fotomenu (cite imagem) _— define foto dos menus_`),
+      C(`⚙️`),
+      ``,
+      H(`🔐`, `RESTRIÇÕES DE COMANDO`),
+      I(`${p}cmdadm (cmd)           _— só adm no grupo atual_`),
+      I(`${p}cmdadmg (cmd)          _— só adm em todos os grupos_`),
+      C(`🔐`),
+      ``,
+      H(`📊`, `RELATÓRIOS`),
+      I(`${p}relatorio`),
+      I(`${p}paineldono`),
+      C(`📊`),
+      ``,
+      ``,
+      H(`👑`, `DONOS`),
+      I(`${p}setdono`),
+      I(`${p}adddono (@ ou cite)`),
+      I(`${p}rmdono (@ ou cite)`),
+      I(`${p}seradm`),
+      I(`${p}sermembro`),
+      I(`${p}entrar (link)`),
+      I(`${p}sair`),
+      C(`👑`),
+      ``,
+      H(`🚫`, `BANIMENTO GLOBAL`),
+      I(`${p}banglobal (cite)`),
+      I(`${p}unbanglobal (cite)`),
+      I(`${p}listban`),
+      C(`🚫`),
+      ``,
+      H(`🔒`, `SISTEMAS GLOBAIS`),
+      I(`${p}antipv`),
+      I(`${p}anticall`),
+      I(`${p}botoff`),
+      I(`${p}boton`),
+      I(`${p}blockcmd (cmd)`),
+      I(`${p}unblockcmd (cmd)`),
+      C(`🔒`),
+      ``,
+      H(`🎧`, `AUTOAUDIO`),
+      I(`${p}addmp3 <palavra> (marcando um áudio)`),
+      I(`${p}listmp3`),
+      I(`${p}delmp3 <palavra>`),
+      I(`${p}autoaudio (1|0) _— liga/desliga no grupo_`),
+      C(`🎧`),
+      ``,
+      H(`🔍`, `CONSULTA`),
+      I(`${p}dados (cite)`),
+      I(`${p}donos`),
+      I(`${p}get (cite)`),
+      C(`🔍`),
+      ``,
+      H(`🚀`, `DEPLOY & ATUALIZAÇÃO`),
+      I(`${p}atualizar`),
+      I(`${p}reiniciar`),
+      I(`${p}restart`),
+      I(`${p}gitdeploy  _— deploy por doc_`),
+      I(`${p}menugit    _— painel git_`),
+      `├› _cite doc + !gitdeploy para deploy_`,
+      C(`🚀`),
+      ``,
+      H(`🛠️`, `AVANÇADO`),
+      I(`${p}eval (código)   _— executar JS_`),
+      C(`🛠️`),
+      ``,
+      H(`💎`, `VIP`),
+      I(`${p}menuvip`),
+      I(`${p}addvip (cite) (dias)`),
+      I(`${p}delvip (cite)`),
+      I(`${p}listvip`),
+      C(`💎`),
+      ``,
+      H(`🎂`, `ANIVERSÁRIOS`),
+      I(`${p}setniver @p DD/MM   _— global + grupos_`),
+      I(`${p}setnivergp @p DD/MM _— só neste grupo_`),
+      I(`${p}apgniver @p         _— remove global_`),
+      I(`${p}apgnivergp @p       _— remove do grupo_`),
+      I(`${p}aniversariosg       _— lista global_`),
+      I(`${p}niverteste @p 11:00/11:02 _— simular evento_`),
+      C(`🎂`),
+      ``,
+      H(`📢`, `TRANSMISSÃO & STATUS`),
+      I(`${p}tm (mensagem)      _— disparar para lista_`),
+      I(`${p}addtm              _— add grupo atual_`),
+      I(`${p}rmtm (nº)          _— remover da lista_`),
+      I(`${p}listatm            _— ver lista_`),
+      I(`${p}addstatus          _— cite img/vídeo p/ status do grupo_`),
+      C(`📢`),
+
+      ``,
+      H(`💰`, `ALUGUEL`),
+      I(`${p}menualuguel`),
+      I(`${p}configaluguel`),
+      I(`${p}addrent (número) (tempo)`),
+      I(`${p}listrent`),
+      I(`${p}delrent (número)`),
+      I(`${p}cortesia (número)`),
+      I(`${p}tirarrent (tempo)  _— descontar horas_`),
+      I(`${p}verlink            _— link do grupo_`),
+      I(`${p}lastrent           _— próximos a expirar_`),
+      C(`💰`),
+      ``,
+      H(`💸`, `SALDO VIRTUAL`),
+      I(`${p}addsaldo número/valor`),
+      I(`${p}rmsaldo número/valor`),
+      C(`💸`),
+      ``,
+      H(`👑`, `VIP`),
+      I(`${p}addvipgp dias  _— VIP grupo atual_`),
+      I(`${p}delvipgp`),
+      I(`${p}addgpvip (link) (dias) _— add grupo VIP por link_`),
+      I(`${p}rvgpvip (link)         _— remove grupo VIP_`),
+      C(`👑`),
+      ``,
+      H(`🏆`, `RANK / ATIVIDADE`),
+      I(`${p}trfrmsg`),
+      I(`${p}rmmsg`),
+      I(`${p}addmsg`),
+      I(`${p}setmsg`),
+      I(`${p}banrank`),
+      I(`${p}rmbanrank`),
+      I(`${p}listbanrank`),
+      C(`🏆`),
+      ``,
+    ].join("\n");
+
+    await enviarMenu(ctx, "menudono", texto);
+  },
+};

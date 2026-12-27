@@ -1,0 +1,8 @@
+RAY CITY V13.3 — FAILOVER DA AGENTE IA
+
+- Corrigido: erro 502 da SystemZone/Copilot não derruba mais a agente.
+- Ordem de provedores da IA real: Copilot/GPT-5 -> Groq -> Grok.
+- Circuit breaker: provedor que falha repetidamente é pulado por alguns minutos.
+- Toda IA continua devolvendo plano estruturado; ações só são executadas pelo motor validado do RPG.
+- Se todos os provedores caírem, dúvidas comuns recebem resposta local baseada no estado real do jogador.
+- Ordens de ação continuam descendo para o parser seguro local, em vez de ficarem travadas.

@@ -1,0 +1,208 @@
+import { randomBytes, createHmac } from 'node:crypto';
+import { createRequire } from 'node:module';
+import { db } from '../banco/db.js';
+import { getSocket } from '../nucleo/conexao/estado.js';
+
+const require = createRequire(import.meta.url);
+let sharp = null;
+try { sharp = require('sharp'); } catch {}
+
+const BASE_URL = () => String(process.env.PUBLIC_SITE_URL || 'https://rayssamd.shop').trim().replace(/\/$/, '');
+const MAX_MESSAGE = 520;
+
+try {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS ngl_sessions (
+      token TEXT PRIMARY KEY,
+      group_jid TEXT NOT NULL,
+      group_name TEXT,
+      active INTEGER NOT NULL DEFAULT 1,
+      created_at INTEGER NOT NULL,
+      ended_at INTEGER,
+      pin_id TEXT,
+      total_sent INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE INDEX IF NOT EXISTS idx_ngl_group_active ON ngl_sessions(group_jid, active);
+  `);
+} catch {}
+
+const qActiveByGroup = db.prepare('SELECT * FROM ngl_sessions WHERE group_jid=? AND active=1 ORDER BY created_at DESC LIMIT 1');
+const qByToken = db.prepare('SELECT * FROM ngl_sessions WHERE token=? LIMIT 1');
+const qInsert = db.prepare('INSERT INTO ngl_sessions(token,group_jid,group_name,active,created_at) VALUES(?,?,?,1,?)');
+const qSetPin = db.prepare('UPDATE ngl_sessions SET pin_id=? WHERE token=?');
+const qEnd = db.prepare('UPDATE ngl_sessions SET active=0, ended_at=? WHERE token=?');
+const qBump = db.prepare('UPDATE ngl_sessions SET total_sent=total_sent+1 WHERE token=?');
+
+const qUserName = db.prepare("SELECT name FROM users WHERE id=? OR phone=? ORDER BY created_at DESC LIMIT 1");
+let qIaPerfilName = null, qIaLogName = null, qNofapName = null;
+try { qIaPerfilName = db.prepare("SELECT nome FROM ia_perfis WHERE number=? AND nome IS NOT NULL AND TRIM(nome)<>'' ORDER BY ultimo_ts DESC LIMIT 1"); } catch {}
+try { qIaLogName = db.prepare("SELECT autor_nome AS nome FROM ia_grupo_log WHERE autor_number=? AND autor_nome IS NOT NULL AND TRIM(autor_nome)<>'' ORDER BY ts DESC LIMIT 1"); } catch {}
+try { qNofapName = db.prepare("SELECT nome FROM nofap_setembro_2026 WHERE number=? AND nome IS NOT NULL AND TRIM(nome)<>'' ORDER BY updated_at DESC LIMIT 1"); } catch {}
+
+function esc(s='') { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function tokenNovo() { return randomBytes(18).toString('base64url'); }
+function numeroMembro(p) {
+  return String(p?.phoneNumber || (p?.id && !String(p.id).endsWith('@lid') ? p.id : '') || '')
+    .split('@')[0].split(':')[0].replace(/\D/g,'');
+}
+function nomeValido(v, num='') {
+  const s = typeof v === 'string' ? v.trim() : '';
+  if (!s) return null;
+  const digits = s.replace(/\D/g,'');
+  if (digits && num && digits === num) return null;
+  if (/^\+?\d{8,16}$/.test(s.replace(/\s/g,''))) return null;
+  return s.slice(0,70);
+}
+function nomeMembro(conn, p) {
+  const jid = p?.phoneNumber || p?.id || p?.lid || '';
+  const num = numeroMembro(p);
+  const phoneJid = num ? `${num}@s.whatsapp.net` : '';
+  const contatos = [conn?.contacts?.[jid], conn?.contacts?.[phoneJid]].filter(Boolean);
+  const candidatos = [
+    p?.name,p?.notify,p?.verifiedName,p?.pushName,p?.displayName,p?.shortName,p?.vname,
+    ...contatos.flatMap(c => [c?.name,c?.notify,c?.verifiedName,c?.pushName,c?.displayName])
+  ];
+  try { const r=qUserName.get(num,num); candidatos.push(r?.name); } catch {}
+  try { candidatos.push(qIaPerfilName?.get(num)?.nome); } catch {}
+  try { candidatos.push(qIaLogName?.get(num)?.nome); } catch {}
+  try { candidatos.push(qNofapName?.get(num)?.nome); } catch {}
+  for (const c of candidatos) { const nome=nomeValido(c,num); if (nome) return nome; }
+  return num ? `Membro • ${num.slice(-4)}` : 'Membro';
+}
+function jidMembro(p) {
+  if (p?.phoneNumber && String(p.phoneNumber).includes('@')) return String(p.phoneNumber);
+  if (p?.id && String(p.id).includes('@')) return String(p.id);
+  if (p?.lid && String(p.lid).includes('@')) return String(p.lid);
+  return null;
+}
+function memberToken(sessionToken, p) {
+  const jid = jidMembro(p) || '';
+  return createHmac('sha256', String(sessionToken)).update(jid).digest('base64url').slice(0, 30);
+}
+
+export function getActiveNglByGroup(groupJid) { return qActiveByGroup.get(String(groupJid || '')) || null; }
+export function getNglByToken(token) { return qByToken.get(String(token || '')) || null; }
+export function nglPublicUrl(token) { const base = BASE_URL(); return base ? `${base}/ngl/${encodeURIComponent(token)}` : ''; }
+
+export async function startNgl(groupJid, groupName='Grupo') {
+  const old = getActiveNglByGroup(groupJid);
+  if (old) return { row: old, created: false, url: nglPublicUrl(old.token) };
+  const token = tokenNovo();
+  qInsert.run(token, String(groupJid), String(groupName || 'Grupo').slice(0,120), Date.now());
+  const row = getNglByToken(token);
+  return { row, created: true, url: nglPublicUrl(token) };
+}
+
+export function setNglPin(token, pinId) { qSetPin.run(String(pinId || ''), String(token)); }
+export function endNgl(token) { qEnd.run(Date.now(), String(token)); return getNglByToken(token); }
+
+export async function getNglPublicSession(token) {
+  const row = getNglByToken(token);
+  if (!row || !row.active) throw new Error('Este NGL não está mais ativo.');
+  const conn = getSocket();
+  if (!conn) throw new Error('Rayssa está offline.');
+  const meta = await conn.groupMetadata(row.group_jid);
+  const members = (meta?.participants || []).map(p => ({ token: memberToken(row.token, p), name: nomeMembro(conn,p) })).filter(x => x.token).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
+  return { groupName: String(meta?.subject || row.group_name || 'Grupo'), members, totalSent: Number(row.total_sent || 0), maxMessage: MAX_MESSAGE };
+}
+
+function splitLongWord(word, max) {
+  const out=[]; let rest=String(word || '');
+  while (rest.length > max) { out.push(rest.slice(0,max)); rest=rest.slice(max); }
+  if (rest) out.push(rest); return out;
+}
+function wrapLines(text, max=30) {
+  const raw = String(text || '').trim().split(/\s+/).filter(Boolean);
+  const words = raw.flatMap(w => w.length > max ? splitLongWord(w,max) : [w]);
+  const lines=[]; let line='';
+  for (const w of words) {
+    const next=line ? `${line} ${w}` : w;
+    if (next.length > max && line) { lines.push(line); line=w; } else line=next;
+  }
+  if (line) lines.push(line);
+  return lines.slice(0,13);
+}
+function cardLayout(message) {
+  const len=String(message || '').length;
+  let font=60, max=25;
+  if (len > 75)  { font=54; max=28; }
+  if (len > 140) { font=47; max=31; }
+  if (len > 230) { font=40; max=36; }
+  if (len > 340) { font=34; max=42; }
+  if (len > 450) { font=30; max=47; }
+  const lines=wrapLines(message,max);
+  const lineH=Math.round(font*1.23);
+  const blockH=lines.length*lineH;
+  const startY=Math.max(520, 690-Math.round(blockH/2));
+  return {font,lineH,lines,startY};
+}
+async function makeCard(message, groupName) {
+  if (!sharp) throw new Error('O módulo sharp não está disponível para gerar o card NGL.');
+  const {font,lineH,lines,startY}=cardLayout(message);
+  const text = lines.map((l,i)=>`<text x="540" y="${startY+i*lineH}" text-anchor="middle" class="msg">${esc(l)}</text>`).join('');
+  const svg = `<svg width="1080" height="1080" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="page" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff1f7"/><stop offset="1" stop-color="#f4f4f7"/></linearGradient>
+    <linearGradient id="ngl" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ff1f8f"/><stop offset=".53" stop-color="#ff3b62"/><stop offset="1" stop-color="#ff8a19"/></linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="160%"><feDropShadow dx="0" dy="22" stdDeviation="26" flood-color="#5a2344" flood-opacity=".20"/></filter>
+  </defs>
+  <rect width="1080" height="1080" fill="url(#page)"/>
+  <circle cx="945" cy="85" r="260" fill="#ff3f99" opacity=".07"/><circle cx="100" cy="1000" r="310" fill="#ff8a19" opacity=".06"/>
+  <text x="540" y="112" text-anchor="middle" fill="#171217" font-family="Arial,sans-serif" font-weight="800" font-size="28" letter-spacing="2">RAYSSA NGL</text>
+  <text x="540" y="151" text-anchor="middle" fill="#8e818a" font-family="Arial,sans-serif" font-size="21">${esc(groupName)}</text>
+  <g filter="url(#shadow)">
+    <rect x="115" y="205" width="850" height="690" rx="62" fill="#ffffff"/>
+    <path d="M177 205h726a62 62 0 0 1 62 62v205H115V267a62 62 0 0 1 62-62z" fill="url(#ngl)"/>
+  </g>
+  <text x="540" y="320" text-anchor="middle" fill="#fff" font-family="Arial,sans-serif" font-weight="800" font-size="42">mande mensagens</text>
+  <text x="540" y="374" text-anchor="middle" fill="#fff" font-family="Arial,sans-serif" font-weight="800" font-size="42">anônimas!</text>
+  <text x="540" y="426" text-anchor="middle" fill="#fff" opacity=".84" font-family="Arial,sans-serif" font-size="20">ninguém vai saber quem enviou 👀</text>
+  <style>.msg{fill:#131013;font-family:Arial,sans-serif;font-weight:800;font-size:${font}px}</style>${text}
+  <text x="540" y="845" text-anchor="middle" fill="#b0a4ab" font-family="Arial,sans-serif" font-weight="600" font-size="20">RAYSSA • mensagem anônima</text>
+  <text x="540" y="970" text-anchor="middle" fill="#9c9298" font-family="Arial,sans-serif" font-size="19">envie a sua pelo link fixado no grupo</text>
+  </svg>`;
+  return sharp(Buffer.from(svg)).png().toBuffer();
+}
+
+function mentionJidAndTag(p) {
+  const rawPn = String(p?.phoneNumber || '');
+  const pnDigits = rawPn.split('@')[0].split(':')[0].replace(/\D/g,'');
+  if (pnDigits) return { jid: `${pnDigits}@s.whatsapp.net`, tag: `@${pnDigits}` };
+  const rawId = String(p?.id || p?.lid || '');
+  if (rawId.includes('@')) {
+    const user = rawId.split('@')[0].split(':')[0];
+    return { jid: rawId, tag: `@${user}` };
+  }
+  return null;
+}
+
+export async function submitNgl(token, message, mentionTokens=[]) {
+  const row = getNglByToken(token);
+  if (!row || !row.active) throw new Error('Este NGL foi encerrado.');
+  const text = String(message || '').trim();
+  if (!text) throw new Error('Digite uma mensagem.');
+  if (text.length > MAX_MESSAGE) throw new Error(`Mensagem muito longa. Máximo: ${MAX_MESSAGE} caracteres.`);
+  const conn = getSocket(); if (!conn) throw new Error('Rayssa está offline.');
+  const meta = await conn.groupMetadata(row.group_jid);
+  const participants = meta?.participants || [];
+  const allowed = new Map(participants.map(p => [memberToken(row.token, p), p]));
+  const mentions = [];
+  const tags = [];
+  for (const tok of [...new Set((mentionTokens || []).map(String))].slice(0,20)) {
+    const p = allowed.get(tok); if (!p) continue;
+    const mt = mentionJidAndTag(p); if (!mt) continue;
+    mentions.push(mt.jid);
+    tags.push(mt.tag);
+  }
+  const card = await makeCard(text, String(meta?.subject || row.group_name || 'Grupo'));
+  const caption = tags.length ? `👀 ${tags.join('  ')}` : '👀 *Mensagem anônima*';
+  await conn.sendMessage(row.group_jid, {
+    image: card,
+    caption,
+    mentions,
+    contextInfo: mentions.length ? { mentionedJid: mentions } : undefined,
+  });
+  qBump.run(String(token));
+  return { ok: true };
+}
+

@@ -1,0 +1,38 @@
+{
+  "name": "rayssa-md",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node src/start-all.js",
+    "painel": "node src/painel-api.js",
+    "check": "find src rayssa-bridge/src rayssa-bridge/bot -type f \\( -name '*.js' -o -name '*.cjs' \\) -print0 | xargs -0 -n1 node --check && node --check start-all.js"
+  },
+  "dependencies": {
+    "@hapi/boom": "^10.0.1",
+    "@systemzero/baileys": "file:vendor/systemzero-baileys-1.1.6.tgz",
+    "axios": "^1.7.9",
+    "bcryptjs": "^2.4.3",
+    "better-sqlite3": "^11.7.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "ffmpeg-static": "^5.3.0",
+    "form-data": "^4.0.1",
+    "jsonwebtoken": "^9.0.2",
+    "node-cache": "^5.1.2",
+    "pino": "^9.5.0",
+    "qrcode-terminal": "^0.12.0"
+  },
+  "optionalDependencies": {
+    "sharp": "^0.34.5"
+  },
+  "allowScripts": {
+    "ffmpeg-static@5.3.0": true
+  }
+}

@@ -1,0 +1,14 @@
+RAY CITY V12 — GESTÃO RAYSSA
+
+- Fazenda com interface/relatórios refeitos.
+- Relatório financeiro da fazenda: receita, insumos, resultado operacional, custo do contrato e projeção líquida.
+- Histórico compacto de ações e decisões pendentes.
+- Novo comando #rayssa com contratos independentes por hora:
+  * Patrimônio: fazenda/empresa, caixa, reposições e upgrades autorizados.
+  * Financeiro: organização de carteira/banco.
+  * Investimentos: resgate e novas aplicações conforme perfil/limites.
+- Contratos de 1h, 3h e 6h com preços próprios.
+- Orçamento automático e reserva mínima limitam o que a Rayssa pode gastar.
+- Linguagem natural aceita Ray/Rayssa, acentos e erros simples (ex.: fazends/relatorio).
+- Gestão natural funciona mesmo com IA conversacional desligada e não chama provedor de IA.
+- Processamento offline é local; IA externa não é chamada em ciclos de fazenda/contratos.

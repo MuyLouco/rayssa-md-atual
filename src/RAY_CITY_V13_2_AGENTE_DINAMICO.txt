@@ -1,0 +1,9 @@
+RAY CITY V13.2 — AGENTE DINÂMICO
+
+- O agente do RPG funciona mesmo com a IA conversacional geral do grupo desligada.
+- "Ray como ganho dinheiro?" agora entra no agente RAY CITY.
+- Perguntas do RPG usam IA real e conhecimento relevante + estado do jogador.
+- Memória curta por jogador para follow-ups naturais.
+- Ordem direta "Ray melhore minha fazenda" executa uma melhoria se o contrato Patrimônio estiver ativo.
+- Orçamento automático ficou separado de ordem direta: serve apenas para autonomia offline.
+- Fallback local não fica mudo e não pede orçamento sem necessidade.

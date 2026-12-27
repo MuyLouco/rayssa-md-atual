@@ -1,0 +1,78 @@
+// ════════════════════════════════════════════════════════
+//   RPG — phrases/work.js
+//   Banco de frases oficial do !trabalhar — F2.002 Parte 3.
+//   {gold} é substituído pelo valor ganho.
+// ════════════════════════════════════════════════════════
+
+export const WORK_PHRASES = {
+  normal: [
+    "carregou saco de cimento a tarde inteira e ganhou +{gold} Gold pela força de vontade.",
+    "ajudou numa obra pequena, misturou massa, limpou ferramenta e saiu com +{gold} Gold.",
+    "descarregou um caminhão cheio de caixas e recebeu +{gold} Gold pelo serviço pesado.",
+    "passou o dia montando móveis e ganhou +{gold} Gold depois de apertar parafuso até cansar.",
+    "limpou um terreno cheio de mato e recebeu +{gold} Gold pelo trabalho duro.",
+    "ajudou numa mudança, subiu escada com sofá e ganhou +{gold} Gold no fim do dia.",
+    "pintou parede, sujou a roupa inteira e recebeu +{gold} Gold pelo acabamento.",
+    "organizou um depósito bagunçado e ganhou +{gold} Gold pela paciência.",
+    "carregou botijão, mesa, cadeira e ainda saiu com +{gold} Gold no bolso.",
+    "passou o dia empilhando caixa no estoque e recebeu +{gold} Gold pelo esforço.",
+    "trabalhou como atendente de lanchonete, aguentou pedido errado e ganhou +{gold} Gold.",
+    "fez entrega pelo bairro inteiro e recebeu +{gold} Gold pelo corre.",
+    "ajudou no mercado, repôs prateleira e ganhou +{gold} Gold no fim do turno.",
+    "lavou carro atrás de carro e recebeu +{gold} Gold pelo capricho.",
+    "ficou na portaria cobrindo folga e ganhou +{gold} Gold pelo plantão.",
+    "ajudou na cozinha, lavou panela, cortou tempero e saiu com +{gold} Gold.",
+    "passou o dia limpando salão e recebeu +{gold} Gold pela dedicação.",
+    "trabalhou de balconista, atendeu cliente confuso e ganhou +{gold} Gold.",
+    "organizou mercadoria no estoque e recebeu +{gold} Gold pelo serviço.",
+    "ajudou no caixa, conferiu troco e ganhou +{gold} Gold sem causar prejuízo.",
+    "vendeu água gelada no sinal e ganhou +{gold} Gold no movimento do dia.",
+    "panfletou no centro, quase perdeu a voz e recebeu +{gold} Gold.",
+    "vendeu doce na praça e saiu com +{gold} Gold depois de muito papo.",
+    "ajudou na feira, carregou sacola e ganhou +{gold} Gold.",
+    "vendeu picolé no calor e recebeu +{gold} Gold pelo esforço.",
+    "entregou marmita a pé e ganhou +{gold} Gold correndo contra o tempo.",
+    "juntou latinhas pela cidade e recebeu +{gold} Gold pela reciclagem.",
+    "segurou placa de promoção na calçada e ganhou +{gold} Gold.",
+    "ajudou clientes a levar compras até o carro e recebeu +{gold} Gold.",
+    "montou barraca de feira antes do sol nascer e ganhou +{gold} Gold.",
+  ],
+  good: [
+    "trabalhou tão bem que recebeu gorjeta e voltou para casa com +{gold} Gold.",
+    "adiantou o serviço, impressionou o chefe e ganhou +{gold} Gold.",
+    "fez hora extra sem reclamar e recebeu +{gold} Gold pelo empenho.",
+    "resolveu um problema no serviço e ganhou +{gold} Gold acima do combinado.",
+    "foi chamado de última hora, salvou o turno e recebeu +{gold} Gold.",
+    "trabalhou dobrado, segurou a bronca e saiu com +{gold} Gold.",
+    "deixou tudo pronto antes do prazo e ganhou +{gold} Gold pelo capricho.",
+    "ajudou mais do que precisava e recebeu +{gold} Gold de agradecimento.",
+    "virou o funcionário do dia e ganhou +{gold} Gold.",
+    "fez o serviço render e recebeu +{gold} Gold pela produtividade.",
+  ],
+  bad: [
+    "chegou atrasado no bico, levou desconto e recebeu apenas +{gold} Gold.",
+    "derrubou material no serviço, teve prejuízo descontado e ganhou +{gold} Gold.",
+    "trabalhou em dia fraco, quase não teve movimento e recebeu +{gold} Gold.",
+    "confundiu pedido, precisou refazer parte do serviço e ganhou +{gold} Gold.",
+    "pegou um bico mal pago e voltou com só +{gold} Gold.",
+    "trabalhou bastante, mas o patrão chorou no pagamento e deu apenas +{gold} Gold.",
+    "passou raiva no serviço, terminou cansado e recebeu +{gold} Gold.",
+    "foi chamado para ajudar, mas o trabalho acabou cedo e rendeu só +{gold} Gold.",
+    "fez o serviço certo, mas sem gorjeta, e recebeu +{gold} Gold.",
+    "enfrentou fila, reclamação e bagunça para ganhar apenas +{gold} Gold.",
+  ],
+  rare: [
+    "encontrou uma carteira perdida durante o serviço, devolveu ao dono e recebeu +{gold} Gold de recompensa.",
+    "salvou uma entrega importante e ganhou +{gold} Gold de bônus.",
+    "ajudou um comerciante em apuros e recebeu +{gold} Gold pela honestidade.",
+    "fez um serviço tão bom que foi chamado para outro bico e ganhou +{gold} Gold.",
+    "recebeu uma gorjeta generosa depois de um dia puxado e saiu com +{gold} Gold.",
+    "consertou um erro de última hora e recebeu +{gold} Gold pela esperteza.",
+    "trabalhou em evento lotado, segurou o caos e ganhou +{gold} Gold.",
+    "impressionou o contratante e recebeu +{gold} Gold acima do combinado.",
+    "terminou o serviço com perfeição e ganhou +{gold} Gold de bônus.",
+    "teve um dia de sorte no trabalho e voltou com +{gold} Gold.",
+  ],
+};
+
+export default WORK_PHRASES;

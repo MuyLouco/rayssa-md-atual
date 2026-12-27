@@ -1,0 +1,13 @@
+RAYSSA V13.9 — NOME DO GRUPO NO ANIVERSÁRIO
+
+Alterado o nome temporário do grupo.
+
+Antes:
+🎂 Aniversário da/o Gabriel 🎉
+
+Agora:
+🎉 Parabéns Gabriel 🎂
+
+Vale para aniversário real e #niverteste.
+A mensagem continua mostrando apenas o @ do aniversariante;
+os demais membros continuam citados silenciosamente.

@@ -1,0 +1,18 @@
+RAYSSA V13.6 — ANIVERSÁRIOS FIX
+
+Correções:
+- Disparo não depende mais de o bot estar online exatamente às 00:05.
+- Após 00:05, o scheduler processa o aniversário uma vez por dia.
+- Se o bot iniciar mais tarde, realiza catch-up automaticamente.
+- Se o processamento falhar, tenta novamente no próximo minuto.
+- Sincronização de aniversario_gp é refeita durante o disparo.
+- Sincronização de grupos LID agora usa phoneNumber + id + lid.
+- Temas antigos são restaurados mesmo se o bot perdeu o horário de restauro.
+- #anivergp status mostra diagnóstico do grupo.
+- Logs [ANIVER] mostram ciclo, aniversariantes encontrados e envio.
+- Lista de aniversários usa data de America/Sao_Paulo.
+
+Teste sugerido:
+1. #anivergp status
+2. confira se o grupo está ativo e a pessoa de hoje aparece vinculada.
+3. use o painel do dono para teste imediato, se desejar.

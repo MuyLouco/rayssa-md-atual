@@ -1,0 +1,17 @@
+RAYSSA V13.10 — NOME REAL NO ANIVERSÁRIO
+
+Problema observado:
+o grupo virava "🎉 Parabéns Aniversariante 🎂" porque groupMetadata/LID
+não fornece pushName de todos os membros.
+
+Correção:
+- #niverteste captura o nome VISÍVEL escrito na própria @menção do comando.
+  Ex.: @amanda jesus +13 -> salva "amanda jesus +13" junto do job.
+- O nome fica persistido em base64url dentro do obs do job, sobrevivendo restart.
+- Scheduler usa esse nome no título do grupo.
+- Para aniversário real, scheduler também consulta a tabela users do próprio bot,
+  que guarda o pushName das pessoas que já falaram com a Rayssa.
+- Metadata/contacts continuam como fontes adicionais.
+- Nunca usa mais "Aniversariante" como nome falso.
+- A mensagem continua com @ do aniversariante visível e todos os demais membros
+  em mentions silenciosas, como #cita.

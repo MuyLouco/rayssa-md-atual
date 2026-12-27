@@ -1,0 +1,15 @@
+RAYSSA V13.7 — NIVERTESTE
+
+Novo:
+#niverteste @pessoa 11:00/11:02
+
+- Agenda início e fim com horário de America/Sao_Paulo.
+- No início: troca o nome do grupo e envia a mensagem real de parabéns em modo teste.
+- No fim: restaura o nome que o grupo tinha imediatamente antes do teste.
+- O alvo não precisa estar com aniversário cadastrado.
+- Os jobs ficam persistidos no SQLite e sobrevivem a reinício do bot.
+- Se o horário de início já passou hoje, o início fica para amanhã.
+- Se o horário final for anterior ou igual ao inicial, o final fica para o dia seguinte.
+  Ex.: 23:58/00:03 ou 11:00/10:59.
+- Um teste por grupo de cada vez para não misturar restaurações.
+- Tema do teste usa armazenamento separado e não sobrescreve o tema de aniversário real.

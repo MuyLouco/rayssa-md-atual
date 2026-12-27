@@ -1,0 +1,8 @@
+{
+  "numero_dono": "",
+  "zone": {
+    "url": "https://zone.api.br",
+    "cdn": "https://cdn.zone.api.br",
+    "apikey": ""
+  }
+}

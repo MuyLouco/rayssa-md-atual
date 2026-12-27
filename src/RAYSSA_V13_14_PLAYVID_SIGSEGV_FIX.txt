@@ -1,0 +1,24 @@
+RAYSSA V13.14 — PLAYVID SIGSEGV FIX
+
+Problema visto no servidor:
+ffmpeg-static /home/server/node_modules/ffmpeg-static/ffmpeg
+encerrava com SIGSEGV ao processar URLs googlevideo.
+
+Causa arquitetural:
+a API4 já devolvia itag=18 / video/mp4 progressivo (H.264 + AAC), mas o
+#playvid obrigava o ffmpeg a reencodar o vídeo inteiro. Além de desnecessário,
+isso gastava muita RAM/CPU e fazia o binário estático crashar.
+
+Correção:
+- MP4 progressivo agora é baixado e enviado diretamente, sem ffmpeg.
+- valida assinatura ftyp antes de considerar o arquivo MP4.
+- prioriza data.download (googlevideo itag 18) antes do proxy stream.
+- ffmpeg é usado SOMENTE como fallback quando a origem não é MP4.
+- ffmpeg do sistema (/usr/bin ou /usr/local/bin) tem prioridade sobre
+  ffmpeg-static.
+- limite padrão de segurança: 60MB, configurável por PLAYVID_MAX_MB.
+- interrompe download ao ultrapassar o limite, evitando OOM.
+- debug gigante com URLs/raw não é mais enviado ao grupo.
+- debug técnico continua no console do servidor.
+- playvid reutiliza o playCore; remove pipeline duplicado.
+- p2/p4/play interativo também recebem o passthrough MP4 mais robusto.

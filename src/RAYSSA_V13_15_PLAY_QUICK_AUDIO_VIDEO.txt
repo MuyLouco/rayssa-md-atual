@@ -1,0 +1,24 @@
+RAYSSA V13.15 — #PLAY COM 2 QUICK REPLIES
+
+No card principal do #play:
+- quick_reply 1: 🎵 Baixar áudio
+- quick_reply 2: 🎬 Baixar vídeo
+- ambos ficam visíveis fora do botão "Selecionar"
+- "Vídeos Similares", canal e copiar link continuam no bottom sheet
+
+IDs:
+- áudio: play:mp3:<videoId>
+- vídeo: play:mp4:<videoId>
+
+Roteamento:
+- clique de áudio é atendido pelo interceptor do #play
+- clique de vídeo é atendido pelo interceptor do #play2
+- ambos usam exatamente o mesmo videoId mostrado no card
+
+Fallback/iOS:
+- menu numérico também oferece Áudio e Vídeo como as duas primeiras opções
+- resultados similares continuam abaixo
+
+Compatibilidade:
+- #play2 e #play3 mantêm o comportamento próprio
+- preserva V13.14 (MP4 direto sem ffmpeg quando possível)

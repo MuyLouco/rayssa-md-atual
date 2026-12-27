@@ -1,0 +1,9 @@
+RAYSSA V13.8 — ANIVERSÁRIO COM NOME + CITA SILENCIOSA
+
+- O nome do grupo agora usa o nome amigável do aniversariante, não @número.
+- Resolve nome por metadata do participante e cache de contatos do Baileys.
+- Funciona também em grupos LID.
+- Mensagem de aniversário mantém @ do aniversariante VISÍVEL.
+- Todos os demais membros entram em mentions de forma SILENCIOSA, igual ao #cita.
+- Aplicado tanto ao aniversário real quanto ao #niverteste.
+- O #niverteste continua restaurando o nome original no horário final.
