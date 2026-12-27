@@ -223,6 +223,8 @@ async function createConnection() {
     }
 
     if (connection === "open") {
+      if (estado.timerInvalidacao) clearTimeout(estado.timerInvalidacao);
+      estado.timerInvalidacao = null;
       estado.tentativas = 0;
       estado.reconectando = false;
       logger.banner();
@@ -257,7 +259,18 @@ async function createConnection() {
       if ([401, 403, 440, DisconnectReason.loggedOut, DisconnectReason.forbidden,
         DisconnectReason.badSession, DisconnectReason.connectionReplaced,
         DisconnectReason.multideviceMismatch].includes(status)) {
-        encerrarSessaoInvalida(motivo);
+        // A Waifly pode fechar o socket antes de entregar SIGTERM ao processo.
+        // Aguarda alguns segundos para o handler de shutdown marcar estado.encerrando.
+        if (estado.timerInvalidacao) clearTimeout(estado.timerInvalidacao);
+        estado.timerInvalidacao = setTimeout(() => {
+          estado.timerInvalidacao = null;
+          if (estado.encerrando) {
+            logger.info("[CONN] Stop/Restart detectado durante o fechamento; sessão preservada.");
+            return;
+          }
+          encerrarSessaoInvalida(motivo);
+        }, 5000);
+        estado.timerInvalidacao.unref?.();
         return;
       }
 
