@@ -14,3 +14,6 @@ export const SYS_API_KEY  = 'freekey'   // <- troque pela sua apikey paga se tiv
 export const CPK_TOKEN = 'cpk_xxxxxxxxxxxxxxxxxxx'     // <- cole seu token cpk_ aqui
 export const CPK_BASE  = 'https://console.cloudpaniel.com.br'
 export const CPK_SERVE_ID = 'bot_mpq3d05g_qioclf'      // <- serveId do bot no painel
+
+// Compatibilidade com comandos antigos que ainda importam TOKEN_CP.
+export const TOKEN_CP = CPK_TOKEN;
