@@ -48,7 +48,7 @@ function iniciarBackend() {
     cwd: BACKEND_DIR,
     env: {
       ...process.env,
-      PORT: process.env.RAYSSA_SITE_PORT || "27306"
+      PORT: process.env.PORT || process.env.RAYSSA_SITE_PORT || "27306"
     },
     stdio: ["ignore", "inherit", "inherit"]
   });
