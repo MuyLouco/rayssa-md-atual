@@ -31,6 +31,20 @@ dotenv.config({
   path: path.join(BACKEND_DIR, ".env")
 });
 
+// A Waifly usa Pterodactyl/Wings: SERVER_PORT indica a alocação principal.
+// Resolve uma única porta válida, compartilhada pelo backend e pelo WebSocket interno.
+const apiPort = [process.env.SERVER_PORT, process.env.PORT, process.env.RAYSSA_SITE_PORT, '25183']
+  .map(value => Number(value))
+  .find(value => Number.isInteger(value) && value > 0 && value <= 65535);
+process.env.PORT = String(apiPort);
+
+// Neste modo o backend é iniciado pelo próprio bot. Uma configuração legada
+// que aponte para a API pública deve usar a conexão local, sem depender do DNS.
+const configuredBridgeUrl = String(process.env.BRIDGE_URL || '').trim().replace(/\/+$/, '');
+if (!configuredBridgeUrl || configuredBridgeUrl === 'wss://api.rayssamd.shop' || configuredBridgeUrl === 'ws://api.rayssamd.shop' || /^wss?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?$/i.test(configuredBridgeUrl)) {
+  process.env.BRIDGE_URL = `ws://127.0.0.1:${apiPort}`;
+}
+
 let rayssaBridge = null;
 let backend = null;
 let encerrando = false;
@@ -48,7 +62,7 @@ function iniciarBackend() {
     cwd: BACKEND_DIR,
     env: {
       ...process.env,
-      PORT: process.env.PORT || process.env.RAYSSA_SITE_PORT || "27306"
+      PORT: String(apiPort)
     },
     stdio: ["ignore", "inherit", "inherit"]
   });
@@ -62,7 +76,7 @@ function iniciarBackend() {
     backend = null;
   });
 
-  logger.info("[BACKEND] Inicialização solicitada.");
+  logger.info(`[BACKEND] Inicialização solicitada na porta ${apiPort}.`);
 }
 
 function encerrar(sinal) {
