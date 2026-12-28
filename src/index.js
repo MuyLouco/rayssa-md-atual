@@ -3,6 +3,7 @@ import dotenv from "dotenv";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import { randomBytes } from "node:crypto";
 
 import { createConnection } from "./nucleo/connection.js";
 import { iniciarTestHtmlServer } from "./nucleo/testhtml_server.js";
@@ -15,6 +16,14 @@ import { estado, limparWatchdog } from "./nucleo/conexao/estado.js";
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const BACKEND_DIR = path.resolve(ROOT, "../rayssa-bridge");
 const BACKEND_FILE = path.join(BACKEND_DIR, "src/server.js");
+
+// A API e o bot rodam no mesmo processo de inicialização. Se não houver
+// segredo configurado, gere um segredo efêmero compartilhado pelos dois.
+// Isso evita derrubar o bot por ausência de .env após deploy limpo.
+if (!process.env.BOT_API_KEY) {
+  process.env.BOT_API_KEY = randomBytes(32).toString("hex");
+  logger.info("[BRIDGE] Chave interna de conexão gerada para esta execução.");
+}
 
 // Carrega as configurações do backend sem sobrescrever
 // variáveis que já foram carregadas pelo projeto principal.
@@ -35,10 +44,6 @@ process.on("uncaughtException", err => {
 });
 
 function iniciarBackend() {
-  if (!process.env.BOT_API_KEY) {
-    throw new Error("BOT_API_KEY não configurada. Verifique o .env do rayssa-bridge.");
-  }
-
   backend = spawn(process.execPath, [BACKEND_FILE], {
     cwd: BACKEND_DIR,
     env: {
