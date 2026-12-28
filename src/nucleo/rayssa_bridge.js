@@ -8,7 +8,10 @@ export function enviarEventoSite(type, payload = {}) {
 }
 
 export function iniciarRayssaBridge({ onSiteEvent = async () => {} } = {}) {
-  const url = String(process.env.BRIDGE_URL || 'wss://api.rayssamd.shop').trim().replace(/\/$/, '');
+  // O bot e o backend rodam no mesmo servidor Waifly. Use loopback por padrão
+  // para não depender do DNS/Cloudflare do domínio público na comunicação interna.
+  const internalPort = process.env.PORT || process.env.RAYSSA_SITE_PORT || '27306';
+  const url = String(process.env.BRIDGE_URL || `ws://127.0.0.1:${internalPort}`).trim().replace(/\/$/, '');
   const apiKey = String(process.env.BOT_API_KEY || '').trim();
 
   if (!url || !apiKey) {
