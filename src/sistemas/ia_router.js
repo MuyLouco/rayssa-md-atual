@@ -1,5 +1,5 @@
 import axios from "axios";
-import { TOKEN_CP, SYS_API_BASE } from "../config/tokens.js";
+import { CPK_TOKEN, SYS_API_BASE } from "../config/tokens.js";
 import { logger } from "../ferramentas/logger.js";
 
 // ════════════════════════════════════════════════════════ \\
@@ -11,7 +11,7 @@ import { logger } from "../ferramentas/logger.js";
 // ════════════════════════════════════════════════════════ \\
 
 const CP_BASE  = "https://api.cloudpaniel.com.br";
-const TOKEN    = TOKEN_CP;
+const TOKEN    = CPK_TOKEN;
 const TIMEOUT  = 120000;
 
 // Headers de navegador — sem isso o axios manda "axios/x.x.x" como
