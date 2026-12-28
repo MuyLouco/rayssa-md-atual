@@ -1,4 +1,4 @@
-import { db } from "../../../banco/db.js";
+import { db } from "../../../banco/relacionamentos.js";
 import { toJid, extractNumber } from "../../../ferramentas/utils.js";
 import { card } from "../../../ajudantes/visual.js";
 

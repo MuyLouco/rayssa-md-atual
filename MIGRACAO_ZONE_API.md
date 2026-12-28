@@ -31,7 +31,7 @@ Também pode definir `ZONE_API_KEY` nas variáveis de ambiente. Não há chave e
 
 - **Transcrição de áudio:** não localizei uma rota pública de Speech-to-Text confirmada na documentação consultada. Os comandos `totext` e `transcrever` exibem aviso e não chamam mais a CloudPaniel antiga.
 - **Player/áudio/vídeo do YouTube:** o helper oficial do Open Bot confirma `v2/player` e `api/ytsearch`, mas não encontrei documentação pública detalhando o formato de resposta do player. O parser foi preparado para formatos comuns e precisa de teste com uma chave Zone válida antes de produção.
-- Outras integrações CloudPaniel fora do fluxo principal de mídia (consultas, jogos, imagens e IA) continuam no projeto e precisam ser migradas rota por rota; não foram substituídas por endpoints inventados.
+- As integrações externas restantes com o serviço de consultas foram removidas; jogos locais substituem as versões antigas e comandos dependentes ficam indisponíveis até uma migração compatível.
 - `autottk2` é apenas uma configuração no código original, sem filtro de execução correspondente localizado. O autodownload de vídeo (`autottk`) foi adaptado; a extração automática de faixa de áudio depende de uma rota de áudio oficialmente documentada.
 
 ## Validação realizada

@@ -2,8 +2,7 @@ name: Deploy Rayssa MD na Waifly
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
+  # Hospedagem antiga: execução apenas manual, caso seja necessário retornar.
 
 permissions:
   contents: read

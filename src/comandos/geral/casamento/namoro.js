@@ -1,5 +1,5 @@
 import { wrapReply as __rmd_wrap } from "../../../nucleo/ui_visual.js";
-import { db } from "../../../banco/db.js";
+import { db } from "../../../banco/relacionamentos.js";
 import { toJid, extractNumber } from "../../../ferramentas/utils.js";
 
 
@@ -12,29 +12,7 @@ import { toJid, extractNumber } from "../../../ferramentas/utils.js";
 
 
 // ─── TABELAS ┣━━━━━━━━━━━━━━
-db.exec(`
-  CREATE TABLE IF NOT EXISTS relacionamentos (
-    id         INTEGER PRIMARY KEY AUTOINCREMENT,
-    user1      TEXT NOT NULL,
-    user2      TEXT NOT NULL,
-    status     TEXT NOT NULL DEFAULT 'namorando',
-    desde      INTEGER NOT NULL,
-    casado_em  INTEGER,
-    UNIQUE(user1, user2)
-  );
-  CREATE TABLE IF NOT EXISTS pedidos_rel (
-    id          INTEGER PRIMARY KEY AUTOINCREMENT,
-    de          TEXT NOT NULL,
-    para        TEXT NOT NULL,
-    tipo        TEXT NOT NULL,
-    group_jid   TEXT NOT NULL,
-    criado_at   INTEGER NOT NULL,
-    UNIQUE(de, para, tipo)
-  );
-  CREATE INDEX IF NOT EXISTS idx_rel_u1 ON relacionamentos(user1);
-  CREATE INDEX IF NOT EXISTS idx_rel_u2 ON relacionamentos(user2);
-  CREATE INDEX IF NOT EXISTS idx_ped_para ON pedidos_rel(para);
-`);
+// As tabelas são inicializadas pelo módulo central do banco.
 
 const R = {
   buscarUser: db.prepare(`SELECT * FROM relacionamentos WHERE user1 = ? OR user2 = ?`),

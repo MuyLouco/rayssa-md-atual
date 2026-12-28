@@ -1,10 +1,10 @@
 // ════════════════════════════════════════════════════════
 //   RAYSSA MD — comandos/geral/jogos/participar.js
-//   Entra em qualquer jogo CloudPaniel ativo no grupo.
+//   Entra em qualquer jogo local ativo no grupo.
 // ════════════════════════════════════════════════════════
 import { sessoesDoGrupo, setSessao, numero } from "../../../sistemas/jogos.js";
 
-const TIPOS_CP = new Set(["charada", "emoji", "bandeira", "quiz"]);
+const TIPOS_LOCAIS = new Set(["charada", "emoji", "bandeira", "quiz"]);
 
 export default {
   nome: "participar",
@@ -12,7 +12,7 @@ export default {
   soGrupo: true,
   executar: async (ctx) => {
     const gid = ctx.jid || ctx.from;
-    const sessoes = sessoesDoGrupo(gid).filter(s => TIPOS_CP.has(s.tipo));
+    const sessoes = sessoesDoGrupo(gid).filter(s => TIPOS_LOCAIS.has(s.tipo));
     if (!sessoes.length) return ctx.reply("ℹ️ Nenhum jogo ativo agora. Inicie com *!charada*, *!emoji*, *!bandeira* ou *!quiz*.");
 
     const autorN = ctx.autorNumber;

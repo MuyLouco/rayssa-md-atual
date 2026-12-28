@@ -10,8 +10,7 @@
   "scripts": {
     "start": "node src/start-all.js",
     "painel": "node src/painel-api.js",
-    "check": "find src rayssa-bridge/src rayssa-bridge/bot -type f \\( -name '*.js' -o -name '*.cjs' \\) -print0 | xargs -0 -n1 node --check && node --check start-all.js",
-    "prestart": "npm ci --prefix rayssa-bridge"
+    "check": "find src rayssa-bridge/src rayssa-bridge/bot -type f \\( -name '*.js' -o -name '*.cjs' \\) -print0 | xargs -0 -n1 node --check && node --check start-all.js"
   },
   "dependencies": {
     "@hapi/boom": "^10.0.1",
@@ -25,10 +24,12 @@
     "express-rate-limit": "^7.5.0",
     "ffmpeg-static": "^5.3.0",
     "form-data": "^4.0.1",
+    "helmet": "^8.0.0",
     "jsonwebtoken": "^9.0.2",
     "node-cache": "^5.1.2",
     "pino": "^9.5.0",
-    "qrcode-terminal": "^0.12.0"
+    "qrcode-terminal": "^0.12.0",
+    "ws": "^8.18.0"
   },
   "optionalDependencies": {
     "sharp": "^0.34.5"

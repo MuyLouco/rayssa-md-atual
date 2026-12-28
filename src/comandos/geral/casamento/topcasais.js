@@ -1,5 +1,5 @@
 import { wrapReply as __rmd_wrap } from "../../../nucleo/ui_visual.js";
-import { db } from "../../../banco/db.js";
+import { db } from "../../../banco/relacionamentos.js";
 import { toJid } from "../../../ferramentas/utils.js";
 import { topo, base, L, H, SEP, FOOTER } from "../../../ajudantes/visual.js";
 
