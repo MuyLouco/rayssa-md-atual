@@ -53,15 +53,35 @@ jobs:
           ACCEPT="Accept: Application/vnd.pterodactyl.v1+json"
 
           echo "Validando acesso à API e solicitando URL temporária de upload..."
-          curl --fail-with-body --silent --show-error \
-            -H "${AUTH}" -H "${ACCEPT}" \
-            "${API}/files/upload?directory=%2F" \
-            -o upload-response.json
+          # A hospedagem pode bloquear temporariamente operações de arquivo
+          # durante a manutenção/migração. Repetimos apenas a consulta de
+          # upload, nunca a extração nem o restart.
+          for attempt in 1 2 3; do
+            HTTP_STATUS="$(curl --silent --show-error --connect-timeout 15 --max-time 30 \
+              -H "${AUTH}" -H "${ACCEPT}" \
+              "${API}/files/upload?directory=%2F" \
+              -o upload-response.json -w '%{http_code}')"
+            if [ "$HTTP_STATUS" = "200" ]; then
+              break
+            fi
+            if [ "$HTTP_STATUS" = "409" ] && [ "$attempt" != "3" ]; then
+              echo "Waifly retornou conflito (409); nova tentativa em 10 segundos."
+              sleep 10
+              continue
+            fi
+            echo "::error::A Waifly recusou a solicitação de upload (HTTP $HTTP_STATUS)."
+            # Exibe apenas o código de erro e estado, nunca tokens, URLs
+            # de upload assinadas ou o conteúdo completo da resposta.
+            jq -r '.errors[]? | "Código: " + (.code // "desconhecido")' upload-response.json 2>/dev/null || true
+            curl --silent --show-error --connect-timeout 10 --max-time 15 \
+              -H "${AUTH}" -H "${ACCEPT}" "${API}" \
+              | jq -c '{status: .attributes.status, suspended: .attributes.is_suspended, installing: .attributes.is_installing, transferring: .attributes.is_transferring}' || true
+            exit 1
+          done
 
           UPLOAD_URL="$(jq -r '.attributes.url // empty' upload-response.json)"
           if [ -z "${UPLOAD_URL}" ]; then
             echo "::error::A Waifly não retornou uma URL de upload válida."
-            cat upload-response.json
             exit 1
           fi
 
