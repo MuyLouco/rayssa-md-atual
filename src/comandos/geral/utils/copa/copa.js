@@ -9,8 +9,8 @@ import { bold } from "../../../../nucleo/ui_visual.js";
 // ═══════════════════════════════════════════════════════════════════
 
 import { btn, enviarBotoes, enviarBottomSheet, botoesAtivos } from '../../../../ajudantes/botoes.js';
-import { TOKEN_CP } from '../../../../config/tokens.js';
-const TOKEN = TOKEN_CP;
+import { CPK_TOKEN } from '../../../../config/tokens.js';
+const TOKEN = CPK_TOKEN;
 const BASE  = 'https://api.cloudpaniel.com.br/api/copa'
 
 // ─── helpers visuais ─────────────────────────────────────────────────
