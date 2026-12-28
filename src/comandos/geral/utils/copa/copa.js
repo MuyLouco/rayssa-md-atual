@@ -4,6 +4,6 @@ export default {
   aliases: ["mundial","worldcup"],
   categoria: "geral",
   desc: "Temporariamente indisponível",
-  interceptarEscolha: async () => false,
+  interceptarEscolha: () => false,
   executar: async ctx => ctx.reply("⚠️ Este comando está temporariamente indisponível enquanto trocamos a integração externa.")
 };
