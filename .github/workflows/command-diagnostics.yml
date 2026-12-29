@@ -52,8 +52,43 @@ jobs:
           fs.writeFileSync('command-diagnostics.json',JSON.stringify({generatedAt:new Date().toISOString(),counts,collisions,rows},null,2));
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'## Diagnostico de carregamento\n\n'+Object.entries(counts).map(([k,v])=>'- '+k+': '+v).join('\n')+'\n- Colisoes: '+collisions.length+'\n\nNenhum comando foi executado. Consulte o artefato JSON.\n');
           NODE
+      - name: Simular comandos informativos
+        if: always()
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import { spawnSync } from 'node:child_process';
+          const cases=[
+            ['hora','src/comandos/geral/info/horadata.js','',String(new Date().getFullYear())],
+            ['ping','src/comandos/geral/info/ping.js','','ms'],
+            ['prefixo','src/comandos/geral/info/prefixo.js','','!menu'],
+            ...['tiktok','tiktok2','tiktok3','tiktok4','tiktok5','tiktok6','playvid'].map(n=>[n,'src/comandos/geral/midia/'+n+'.js','','!'+n])
+          ];
+          const probe=`import {pathToFileURL} from 'node:url';import path from 'node:path';
+          const [file,arg,expected]=process.argv.slice(1);
+          try{
+            const cmd=(await import(pathToFileURL(path.resolve(file)).href)).default;
+            const replies=[];
+            const ctx={args:arg?[arg]:[],prefixo:'!',eGrupo:false,msg:{},_receivedAt:Date.now(),reply:async x=>{replies.push(String(x));},react:async()=>{},conn:{sendMessage:async()=>{throw Error('unexpected sendMessage');}}};
+            await cmd.executar(ctx);
+            console.log('SMOKE:'+JSON.stringify({passed:replies.some(x=>x.includes(expected)),replies:replies.length}));
+            process.exit(0);
+          }catch(e){console.log('SMOKE:'+JSON.stringify({passed:false,error:e.code||e.name}));process.exit(1);}`;
+          const rows=cases.map(([name,file,arg,expected])=>{
+            const start=Date.now();
+            const p=spawnSync(process.execPath,['--input-type=module','-e',probe,file,arg,expected],{timeout:5000,encoding:'utf8',env:{PATH:process.env.PATH,HOME:process.env.HOME,CI:'true',NODE_ENV:'test'}});
+            const line=(p.stdout||'').split('\n').filter(x=>x.startsWith('SMOKE:')).at(-1);
+            let result={};try{if(line)result=JSON.parse(line.slice(6));}catch{}
+            return {name,file,ms:Date.now()-start,status:p.status===0&&result.passed?'passed':'failed',error:result.error||p.error?.code||null};
+          });
+          fs.writeFileSync('command-smoke.json',JSON.stringify(rows,null,2));
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'\n## Simulacao de comandos (sem WhatsApp)\n\n'+rows.map(r=>'- '+r.name+': '+r.status+' ('+r.ms+' ms)').join('\n')+'\n');
+          NODE
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: command-diagnostics
-          path: command-diagnostics.json
+          path: |
+            command-diagnostics.json
+            command-smoke.json
