@@ -189,6 +189,19 @@ app.use(helmet({
   },
   crossOriginEmbedderPolicy: false
 }))
+// Diagnostics ingestion: separate CI credential, never exposed to browsers.
+app.post('/api/diagnostics/ingest', (req,res,next)=>{
+  const key=String(process.env.RAYSSA_DIAGNOSTICS_TOKEN||'');
+  const got=String(req.headers.authorization||'');
+  const expected='Bearer '+key;
+  if(!key||Buffer.byteLength(got)!==Buffer.byteLength(expected)||!crypto.timingSafeEqual(Buffer.from(got),Buffer.from(expected)))return res.status(401).json({ok:false});
+  next();
+}, express.json({limit:'2mb'}), (req,res)=>{
+  const d=req.body;
+  if(d?.schemaVersion!==1||!Array.isArray(d.commands)||!Array.isArray(d.failures)||!Array.isArray(d.collisions)||!d.totals)return res.status(400).json({ok:false});
+  const target=path.join(DATA_DIR,'diagnostics-dashboard.json');
+  try{const tmp=target+'.'+crypto.randomUUID();fs.writeFileSync(tmp,JSON.stringify(d),{mode:0o600});fs.renameSync(tmp,target);return res.json({ok:true});}catch{return res.status(500).json({ok:false});}
+});
 app.use(express.json({ limit: '32kb' }))
 
 // O painel do dono nem é servido para visitantes ou contas comuns.
@@ -810,6 +823,9 @@ app.post('/api/member/settings', sameOrigin, requireMember, siteLimiter, (req,re
   mutateState(st=>{const p=memberProfile(st,email);p.settings||={};for(const k of allowed)if(typeof req.body?.[k]==='boolean')p.settings[k]=req.body[k];p.updatedAt=Date.now();return st})
   const st=readState();res.json({ok:true,settings:publicMemberProfile(st,email,req.memberSession.user).settings})
 })
+app.get('/api/owner/diagnostics', requireOwner, noStore, (_req,res)=>{
+  try{return res.json({ok:true,report:JSON.parse(fs.readFileSync(path.join(DATA_DIR,'diagnostics-dashboard.json'),'utf8'))});}catch(e){return res.status(e.code==='ENOENT'?404:500).json({ok:false,error:'diagnostics_unavailable'});}
+});
 app.get('/api/owner/dashboard', requireOwner, noStore, async (req,res)=>{
   const auth=readMemberAuth(),st=readState(),users=auth.users||[],now=Date.now(),activeSessions=(auth.sessions||[]).filter(x=>Number(x.expiresAt||0)>now).length
   const wallets=Object.values(st.wallets||{}),walletTotalCents=wallets.reduce((a,w)=>a+Number(w?.balanceCents||0),0),orders=st.orders||[],subs=st.subscriptions||[]
