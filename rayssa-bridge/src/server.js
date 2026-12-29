@@ -278,6 +278,7 @@ function noStore(_req, res, next) { res.setHeader('Cache-Control', 'no-store'); 
 
 const MEMBER_AUTH_FILE = path.join(DATA_DIR, 'member-auth.json')
 const MEMBER_SESSION_DAYS = 30
+const PASSWORD_REAUTH_MS = 15 * 60_000
 function readMemberAuth(){
   try { const v=JSON.parse(fs.readFileSync(MEMBER_AUTH_FILE,'utf8')); return {users:Array.isArray(v.users)?v.users:[],sessions:Array.isArray(v.sessions)?v.sessions:[]} }
   catch { return {users:[],sessions:[]} }
@@ -291,19 +292,22 @@ function hashPassword(password,salt=crypto.randomBytes(16).toString('hex')){ ret
 function verifyPassword(password,user){ if(!user?.passwordHash||!user?.passwordSalt)return false; const got=hashPassword(password,user.passwordSalt).hash; return safeEqual(got,user.passwordHash) }
 function memberCookie(res,token,maxAgeSec=MEMBER_SESSION_DAYS*86400){ res.setHeader('Set-Cookie',`__Host-rayssa_member_session=${encodeURIComponent(token)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAgeSec}`) }
 function clearMemberCookie(res){res.setHeader('Set-Cookie','__Host-rayssa_member_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0')}
-function createMemberSession(userId,res){
+function createMemberSession(userId,res,authMethod='password'){
   const token=crypto.randomBytes(32).toString('base64url'),expiresAt=Date.now()+MEMBER_SESSION_DAYS*86400000
-  const st=readMemberAuth(); st.sessions=(st.sessions||[]).filter(s=>s.expiresAt>Date.now()&&s.userId!==userId).slice(-5000); st.sessions.push({token,userId,expiresAt,createdAt:Date.now()}); writeMemberAuth(st); memberCookie(res,token); return token
+  const st=readMemberAuth(); st.sessions=(st.sessions||[]).filter(s=>s.expiresAt>Date.now()&&s.userId!==userId).slice(-5000); st.sessions.push({token,userId,expiresAt,createdAt:Date.now(),authMethod}); writeMemberAuth(st); memberCookie(res,token); return token
 }
 function getMemberSession(req){
   const token=parseCookies(req.headers.cookie||'')['__Host-rayssa_member_session']; if(!token)return null
   const st=readMemberAuth(), ses=(st.sessions||[]).find(s=>s.token===token&&s.expiresAt>Date.now()); if(!ses)return null
-  const user=(st.users||[]).find(u=>u.id===ses.userId); return user?{token,user}:null
+  const user=(st.users||[]).find(u=>u.id===ses.userId); return user?{token,user,authMethod:ses.authMethod||'',authenticatedAt:Number(ses.createdAt)||0}:null
 }
-function publicUser(u){return {id:u.id,name:u.name||'',email:u.email,provider:u.provider||'password',emailVerified:!!u.emailVerified,isOwner:isVerifiedOwner(u),role:isVerifiedOwner(u)?'owner':'member',createdAt:u.createdAt}}
+function hasMemberPassword(user){return !!(user?.passwordHash&&user?.passwordSalt)}
+function hasVerifiedGoogle(user){return user?.emailVerified===true&&!!user.googleSub}
+function canSetupPassword(session){return !!(session&&hasVerifiedGoogle(session.user)&&session.authMethod==='google'&&session.authenticatedAt>0&&Date.now()-session.authenticatedAt>=0&&Date.now()-session.authenticatedAt<=PASSWORD_REAUTH_MS)}
+function publicUser(u){return {id:u.id,name:u.name||'',email:u.email,provider:u.provider||'password',emailVerified:!!u.emailVerified,isOwner:isVerifiedOwner(u),role:isVerifiedOwner(u)?'owner':'member',createdAt:u.createdAt,hasPassword:hasMemberPassword(u),googleLinked:hasVerifiedGoogle(u)}}
 function requireMember(req,res,next){const s=getMemberSession(req);if(!s)return res.status(401).json({ok:false,error:'unauthorized'});req.memberSession=s;next()}
 
-app.get('/api/auth/me', noStore, (req,res)=>{const s=getMemberSession(req);if(!s)return res.status(401).json({ok:false,error:'unauthorized'});res.json({ok:true,user:publicUser(s.user)})})
+app.get('/api/auth/me', noStore, (req,res)=>{const s=getMemberSession(req);if(!s)return res.status(401).json({ok:false,error:'unauthorized'});res.json({ok:true,user:publicUser(s.user),passwordSetupReady:canSetupPassword(s)})})
 app.post('/api/auth/register', sameOrigin, loginLimiter, (req,res)=>{
   const email=normEmail(req.body?.email),password=String(req.body?.password||''),name=String(req.body?.name||'').trim().slice(0,60)
   if(!validEmail(email))return res.status(400).json({ok:false,error:'invalid_email'}); if(password.length<8)return res.status(400).json({ok:false,error:'weak_password'})
@@ -334,6 +338,27 @@ app.post('/api/auth/login', sameOrigin, loginLimiter, (req,res)=>{
 })
 app.post('/api/auth/logout', sameOrigin, (req,res)=>{const token=parseCookies(req.headers.cookie||'')['__Host-rayssa_member_session'];if(token){const st=readMemberAuth();st.sessions=(st.sessions||[]).filter(s=>s.token!==token);writeMemberAuth(st)}clearMemberCookie(res);res.json({ok:true})})
 
+// Só a própria conta autenticada pode criar ou trocar a senha.
+app.post('/api/auth/password', sameOrigin, loginLimiter, requireMember, noStore, (req,res)=>{
+  const password=req.body?.password, currentPassword=req.body?.currentPassword
+  if(typeof password!=='string'||password.length<12||password.length>128)return res.status(400).json({ok:false,error:'weak_password'})
+  const session=req.memberSession, st=readMemberAuth(), user=st.users.find(u=>u.id===session.user.id)
+  if(!user)return res.status(401).json({ok:false,error:'unauthorized'})
+  if(hasMemberPassword(user)){
+    if(typeof currentPassword!=='string'||currentPassword.length>1024||!verifyPassword(currentPassword,user))return res.status(401).json({ok:false,error:'invalid_current_password'})
+  }else if(!canSetupPassword(session)||!hasVerifiedGoogle(user)){
+    return res.status(403).json({ok:false,error:'google_reauth_required'})
+  }
+  const hashed=hashPassword(password)
+  user.passwordSalt=hashed.salt
+  user.passwordHash=hashed.hash
+  user.provider=hasVerifiedGoogle(user)?'password+google':'password'
+  writeMemberAuth(st)
+  // Rotaciona a sessão e invalida as sessões anteriores da mesma conta.
+  createMemberSession(user.id,res,'password')
+  return res.json({ok:true,user:publicUser(user)})
+})
+
 function publicBaseUrl(req){
   const configured=String(process.env.PUBLIC_ORIGIN||'').trim().replace(/\/$/,'')
   if(configured && /^https:\/\/[^\s/]+(?::\d+)?$/i.test(configured)) return configured
@@ -346,6 +371,9 @@ app.get('/api/auth/google/status', noStore, (_req,res)=>{
 
 app.post('/api/auth/google/credential', sameOrigin, loginLimiter, async (req,res)=>{
   try {
+    const reauth=req.body?.reauth===true
+    const reauthSession=reauth?getMemberSession(req):null
+    if(reauth&&(!reauthSession||!hasVerifiedGoogle(reauthSession.user)))return res.status(401).json({ok:false,error:'unauthorized'})
     const credential=String(req.body?.credential||'').trim()
     const {clientId}=googleOAuthConfig()
     if(!clientId||credential.length<100||credential.length>6000)return res.status(400).json({ok:false,error:'google_invalid'})
@@ -357,6 +385,14 @@ app.post('/api/auth/google/credential', sameOrigin, loginLimiter, async (req,res
     const validIssuer=profile.iss==='https://accounts.google.com'||profile.iss==='accounts.google.com'
     const exp=Number(profile.exp||0)
     if(!vr.ok||profile.aud!==clientId||!validIssuer||!verified||!profile.sub||!validEmail(email)||exp*1000<=Date.now())return res.status(401).json({ok:false,error:'google_invalid'})
+    if(reauth){
+      const current=getMemberSession(req), issuedAt=Number(profile.iat||0)*1000
+      if(!current||current.user.id!==reauthSession.user.id||!hasVerifiedGoogle(current.user)||String(current.user.googleSub)!==String(profile.sub)||normEmail(current.user.email)!==email||!issuedAt||Date.now()-issuedAt>PASSWORD_REAUTH_MS||issuedAt>Date.now()+60_000){
+        return res.status(403).json({ok:false,error:'google_reauth_mismatch'})
+      }
+      createMemberSession(current.user.id,res,'google')
+      return res.json({ok:true,user:publicUser(current.user)})
+    }
     const st=readMemberAuth()
     let user=st.users.find(u=>u.googleSub===profile.sub)
     if(!user){
@@ -370,7 +406,7 @@ app.post('/api/auth/google/credential', sameOrigin, loginLimiter, async (req,res
       if(!same)st.users.push(user)
       writeMemberAuth(st)
     }
-    createMemberSession(user.id,res)
+    createMemberSession(user.id,res,'google')
     res.json({ok:true,user:publicUser(user)})
   } catch(e) {
     console.warn('[GOOGLE AUTH]', e?.message||e)
@@ -391,7 +427,7 @@ app.get('/auth/google/callback', async (req,res)=>{
     const tr=await fetch('https://oauth2.googleapis.com/token',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({code,client_id:clientId,client_secret:clientSecret,redirect_uri:redirectUri,grant_type:'authorization_code'})}); const td=await tr.json(); if(!tr.ok||!td.access_token)throw new Error('token')
     const ur=await fetch('https://openidconnect.googleapis.com/v1/userinfo',{headers:{authorization:`Bearer ${td.access_token}`}}); const profile=await ur.json(); const email=normEmail(profile.email); if(!ur.ok||!validEmail(email)||profile.email_verified!==true)throw new Error('profile')
     const st=readMemberAuth(); let user=st.users.find(u=>u.googleSub===profile.sub); if(!user){const same=st.users.find(u=>u.email===email); if(same&&!same.emailVerified&&same.provider!=='google')return res.redirect('/?auth=google-failed'); user=same||{id:crypto.randomUUID(),email,createdAt:Date.now()}; user.name=String(profile.name||user.name||'').slice(0,60);user.googleSub=String(profile.sub);user.provider='google';user.emailVerified=true;if(!same)st.users.push(user);writeMemberAuth(st)}
-    createMemberSession(user.id,res); let next='/inicio.html';try{next=Buffer.from(nextPart,'base64url').toString('utf8')}catch{} if(!next.startsWith('/')||next.startsWith('//'))next='/inicio.html';res.redirect(next)
+    createMemberSession(user.id,res,'google'); let next='/inicio.html';try{next=Buffer.from(nextPart,'base64url').toString('utf8')}catch{} if(!next.startsWith('/')||next.startsWith('//'))next='/inicio.html';res.redirect(next)
   }catch(e){res.redirect('/?auth=google-failed')}
 })
 
