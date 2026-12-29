@@ -65,7 +65,8 @@ jobs:
             ['hora','src/comandos/geral/info/horadata.js','',String(new Date().getFullYear())],
             ['ping','src/comandos/geral/info/ping.js','','ms'],
             ['prefixo','src/comandos/geral/info/prefixo.js','','!menu'],
-            ...['tiktok','tiktok2','tiktok3','tiktok4','tiktok5','tiktok6','playvid'].map(n=>[n,'src/comandos/geral/midia/'+n+'.js','','!'+n])
+            ...['tiktok','tiktok2','tiktok3','tiktok4','tiktok5','tiktok6','playvid','facebook','instagram','p','p2','p3','p4'].map(n=>[n,'src/comandos/geral/midia/'+n+'.js','','!'+n]),
+            ...['facebook','instagram'].map(n=>[n,'src/comandos/geral/midia/'+n+'.js','invalid-input','link válido'])
           ];
           const probe=`import {pathToFileURL} from 'node:url';import path from 'node:path';
           const [file,arg,expected]=process.argv.slice(1);
@@ -82,7 +83,7 @@ jobs:
             const p=spawnSync(process.execPath,['--input-type=module','-e',probe,file,arg,expected],{timeout:5000,encoding:'utf8',env:{PATH:process.env.PATH,HOME:process.env.HOME,CI:'true',NODE_ENV:'test'}});
             const line=(p.stdout||'').split('\n').filter(x=>x.startsWith('SMOKE:')).at(-1);
             let result={};try{if(line)result=JSON.parse(line.slice(6));}catch{}
-            return {name,file,ms:Date.now()-start,status:p.status===0&&result.passed?'passed':'failed',error:result.error||p.error?.code||null};
+            return {name,file,scenario:arg?'invalid_argument':'basic_response',ms:Date.now()-start,status:p.status===0&&result.passed?'passed':'failed',error:result.error||p.error?.code||null};
           });
           fs.writeFileSync('command-smoke.json',JSON.stringify(rows,null,2));
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'\n## Simulacao de comandos (sem WhatsApp)\n\n'+rows.map(r=>'- '+r.name+': '+r.status+' ('+r.ms+' ms)').join('\n')+'\n');
@@ -96,8 +97,8 @@ jobs:
           const load=JSON.parse(fs.readFileSync('command-diagnostics.json','utf8'));
           const smoke=JSON.parse(fs.readFileSync('command-smoke.json','utf8'));
           const commands=load.rows.flatMap(row=>row.commands.map(cmd=>{
-            const test=smoke.find(s=>s.file===row.file&&s.name===cmd.name);
-            return {name:cmd.name,aliases:cmd.aliases,category:row.file.split('/')[2],file:row.file,loadStatus:row.status,loadMs:row.ms,executionStatus:test?.status||'not_tested',executionMs:test?.ms??null,error:test?.error||row.error||null};
+            const tests=smoke.filter(s=>s.file===row.file&&s.name===cmd.name);const test=tests.length?{status:tests.every(t=>t.status==='passed')?'passed':'failed',ms:tests.reduce((sum,t)=>sum+t.ms,0),error:tests.find(t=>t.status==='failed')?.error||null}:null;
+            return {name:cmd.name,aliases:cmd.aliases,category:row.file.split('/')[2],file:row.file,loadStatus:row.status,loadMs:row.ms,executionStatus:test?.status||'not_tested',executionMs:test?.ms??null,scenarios:tests,error:test?.error||row.error||null};
           }));
           const failures=load.rows.filter(r=>!['loaded','helper'].includes(r.status));
           const totals={commands:commands.length,passed:commands.filter(c=>c.executionStatus==='passed').length,failed:commands.filter(c=>c.executionStatus==='failed').length,notTested:commands.filter(c=>c.executionStatus==='not_tested').length,loadFailures:failures.length,collisions:load.collisions.length};
