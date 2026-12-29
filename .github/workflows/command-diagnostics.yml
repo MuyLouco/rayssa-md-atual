@@ -1,0 +1,59 @@
+name: Diagnostico de comandos Rayssa
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['src/**', 'package*.json', '.github/workflows/command-diagnostics.yml']
+permissions:
+  contents: read
+jobs:
+  diagnostics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Auditar modulos sem executar comandos
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import { spawnSync } from 'node:child_process';
+          const root = 'src/comandos';
+          const files = ['geral','vip','admin','dono'].flatMap(category => fs.readdirSync(path.join(root,category),{recursive:true}).filter(x=>x.endsWith('.js')).map(x=>path.join(root,category,x)).filter(x=>fs.statSync(x).isFile()));
+          const probe = `import {pathToFileURL} from 'node:url';
+          try {
+            const m=await import(pathToFileURL(process.argv[1]).href);
+            const exp=m.default??m;
+            const commands=(Array.isArray(exp)?exp:[exp]).filter(c=>c?.nome).map(c=>({name:c.nome,aliases:Array.isArray(c.aliases)?c.aliases:[],executable:typeof c.executar==='function'}));
+            console.log('RAYSSA_DIAG:'+JSON.stringify({commands}));
+            process.exit(0);
+          } catch(e){console.log('RAYSSA_DIAG:'+JSON.stringify({error:e.code||e.name}));process.exit(1);}`;
+          const rows=[], names=new Map(), collisions=[];
+          for(const file of files){
+            const start=Date.now();
+            const p=spawnSync(process.execPath,['--input-type=module','-e',probe,path.resolve(file)],{timeout:2000,encoding:'utf8',maxBuffer:1024*1024,env:{PATH:process.env.PATH,HOME:process.env.HOME,CI:'true',NODE_ENV:'test'}});
+            const line=(p.stdout||'').split('\n').filter(x=>x.startsWith('RAYSSA_DIAG:')).at(-1);
+            let result={};try{if(line)result=JSON.parse(line.slice(12));}catch{}
+            const commands=result.commands||[];
+            const status=p.error?.code==='ETIMEDOUT'?'timeout':p.status!==0||!line?'import_error':commands.some(c=>typeof c.name!=='string'||!c.executable)?'invalid_command':commands.length?'loaded':'helper';
+            rows.push({file,status,ms:Date.now()-start,commands,error:result.error||p.error?.code||null});
+            for(const c of commands)for(const name of new Set([c.name,...c.aliases].map(x=>String(x).toLowerCase()))){
+              if(names.has(name))collisions.push({name,previous:names.get(name),current:file});
+              names.set(name,file);
+            }
+          }
+          const counts={};for(const r of rows)counts[r.status]=(counts[r.status]||0)+1;
+          fs.writeFileSync('command-diagnostics.json',JSON.stringify({generatedAt:new Date().toISOString(),counts,collisions,rows},null,2));
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'## Diagnostico de carregamento\n\n'+Object.entries(counts).map(([k,v])=>'- '+k+': '+v).join('\n')+'\n- Colisoes: '+collisions.length+'\n\nNenhum comando foi executado. Consulte o artefato JSON.\n');
+          NODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: command-diagnostics
+          path: command-diagnostics.json
