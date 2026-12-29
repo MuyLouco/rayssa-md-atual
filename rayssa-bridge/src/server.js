@@ -200,7 +200,12 @@ app.post('/api/diagnostics/ingest', (req,res,next)=>{
   const d=req.body;
   if(d?.schemaVersion!==1||!Array.isArray(d.commands)||!Array.isArray(d.failures)||!Array.isArray(d.collisions)||!d.totals)return res.status(400).json({ok:false});
   const target=path.join(DATA_DIR,'diagnostics-dashboard.json');
-  try{const tmp=target+'.'+crypto.randomUUID();fs.writeFileSync(tmp,JSON.stringify(d),{mode:0o600});fs.renameSync(tmp,target);return res.json({ok:true});}catch{return res.status(500).json({ok:false});}
+  if(!/^\d+$/.test(String(d.runId||''))||!Number.isFinite(Date.parse(d.generatedAt)))return res.status(400).json({ok:false});
+  try{const tmp=target+'.'+crypto.randomUUID();fs.writeFileSync(tmp,JSON.stringify(d),{mode:0o600});fs.renameSync(tmp,target);
+    const dir=path.join(DATA_DIR,'diagnostics-history');fs.mkdirSync(dir,{recursive:true,mode:0o700});
+    const hist=path.join(dir,String(d.runId)+'.json');const ht=hist+'.'+crypto.randomUUID();fs.writeFileSync(ht,JSON.stringify({runId:d.runId,generatedAt:d.generatedAt,commit:d.commit,totals:d.totals}),{mode:0o600});fs.renameSync(ht,hist);
+    const files=fs.readdirSync(dir).filter(n=>/^\d+\.json$/.test(n)).sort((a,b)=>Number(b.split('.')[0])-Number(a.split('.')[0]));for(const n of files.slice(30))fs.unlinkSync(path.join(dir,n));
+    return res.json({ok:true});}catch{return res.status(500).json({ok:false});}
 });
 app.use(express.json({ limit: '32kb' }))
 
@@ -823,6 +828,9 @@ app.post('/api/member/settings', sameOrigin, requireMember, siteLimiter, (req,re
   mutateState(st=>{const p=memberProfile(st,email);p.settings||={};for(const k of allowed)if(typeof req.body?.[k]==='boolean')p.settings[k]=req.body[k];p.updatedAt=Date.now();return st})
   const st=readState();res.json({ok:true,settings:publicMemberProfile(st,email,req.memberSession.user).settings})
 })
+app.get('/api/owner/diagnostics/history', requireOwner, noStore, (_req,res)=>{
+  try{const dir=path.join(DATA_DIR,'diagnostics-history');const items=fs.readdirSync(dir).filter(n=>/^\d+\.json$/.test(n)).map(n=>JSON.parse(fs.readFileSync(path.join(dir,n),'utf8'))).sort((a,b)=>Date.parse(b.generatedAt)-Date.parse(a.generatedAt));return res.json({ok:true,items});}catch(e){return e.code==='ENOENT'?res.json({ok:true,items:[]}):res.status(500).json({ok:false});}
+});
 app.get('/api/owner/diagnostics', requireOwner, noStore, (_req,res)=>{
   try{return res.json({ok:true,report:JSON.parse(fs.readFileSync(path.join(DATA_DIR,'diagnostics-dashboard.json'),'utf8'))});}catch(e){return res.status(e.code==='ENOENT'?404:500).json({ok:false,error:'diagnostics_unavailable'});}
 });
