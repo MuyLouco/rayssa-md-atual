@@ -3,6 +3,8 @@ import { downloadContentFromMessage } from "../../lib/baileys.js";
 import { findCallAttachment, readCallAttachment } from "../../sistemas/call_attachment.js";
 import { audioToPcm, getCallMusic, setCallMusic, clearCallMusic, armCallMusicWatchdog } from "../../sistemas/call_music.js";
 
+import { zoneFailure, zoneConfigSummary } from "../../lib/zone_diagnostics.js";
+
 const preparing = new Set();
 
 export default {
@@ -32,10 +34,17 @@ export default {
         info = { titulo: attachment.title || "Áudio enviado" };
       } else {
         // Preserve the existing provider flow; do not bypass a refusal from Zone.
-        stage = "Zone";
+        stage = "configuração Zone";
+        const { requireZoneKey, zoneConfig } = await import("../../lib/zone.js");
+        requireZoneKey();
+        const summary = zoneConfigSummary(zoneConfig());
+        console.info(`[PLAYCALL] Zone host=${summary.host} origem=${summary.keySource}`);
+        stage = "carregar integração";
         const { zoneResolveAudio, baixarBufferComFallback, extrairIdOuUrl } = await import("../geral/midia/playCore.js");
         const idOuUrl = extrairIdOuUrl(termo);
+        stage = "requisição Zone";
         info = await zoneResolveAudio({ termo, idOuUrl });
+        stage = "obter arquivo";
         audio = await baixarBufferComFallback([info.stream, info.download]);
       }
       stage = "conversão";
@@ -81,8 +90,10 @@ export default {
         try { await ctx.conn.endCall(callId); } catch {}
       }
       clearCallMusic(ctx.jid);
-      if (stage === "Zone") {
-        return ctx.reply(__rmd_wrap(`⚠️ A Zone não entregou o áudio. A chamada não chegou a ser aberta.\nConfira a disponibilidade e a chave da Zone no painel do serviço.\n\n🎧 Alternativa: responda a um áudio próprio ou autorizado com *${ctx.prefixo}playcall*.`));
+      if (["configuração Zone", "carregar integração", "requisição Zone", "obter arquivo"].includes(stage)) {
+        const detalhe = zoneFailure(stage, e);
+        console.warn(`[PLAYCALL] ${stage}: ${detalhe}`);
+        return ctx.reply(__rmd_wrap(`⚠️ Falha antes de abrir a call (${stage}).\n${detalhe}\n\nUse *${ctx.prefixo}zonecheck* para conferir a configuração sem mostrar sua chave.`));
       }
       const msg = String(e?.message || e || "erro desconhecido");
       const dica = /opus|opusscript/i.test(msg) ? "\n\n⚙️ A host precisa ter `opusscript` instalado." : "";

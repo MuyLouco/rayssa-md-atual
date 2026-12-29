@@ -2,6 +2,7 @@ import axios from 'axios';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { resolveZoneConfig } from './zone_diagnostics.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CONFIG_PATH = path.resolve(__dirname, '../../config.json');
@@ -12,17 +13,12 @@ function readConfig() {
 }
 
 export function zoneConfig() {
-  const cfg = readConfig();
-  return {
-    base: String(process.env.ZONE_API_URL || cfg.zone?.url || 'https://zone.api.br').replace(/\/+$/, ''),
-    cdn: String(process.env.ZONE_CDN_URL || cfg.zone?.cdn || 'https://cdn.zone.api.br').replace(/\/+$/, ''),
-    key: String(process.env.ZONE_API_KEY || cfg.zone?.apikey || '').trim(),
-  };
+  return resolveZoneConfig(process.env, readConfig());
 }
 
 export function requireZoneKey() {
   const { key } = zoneConfig();
-  if (!key) throw new Error('Configure sua chave Zone em config.json (zone.apikey) ou na variável ZONE_API_KEY.');
+  if (!key) throw Object.assign(new Error('Configure sua chave Zone em config.json (zone.apikey) ou na variável ZONE_API_KEY.'), { code: 'ZONE_KEY_MISSING' });
   return key;
 }
 
@@ -30,15 +26,17 @@ export async function zoneGet(route, params = {}, options = {}) {
   const { base, key } = zoneConfig();
   const query = { ...params };
   if (key && !query.apikey) query.apikey = key;
-  const { data } = await axios.get(`${base}/${String(route).replace(/^\/+/, '')}`, {
+  const { data, status } = await axios.get(`${base}/${String(route).replace(/^\/+/, '')}`, {
     params: query,
     timeout: options.timeout || 90000,
     maxContentLength: 200 * 1024 * 1024,
     maxBodyLength: 200 * 1024 * 1024,
     validateStatus: s => s >= 200 && s < 500,
   });
-  if (data?.status === false || data?.success === false || data?.error) {
-    throw new Error(data.error || data.message || data.mensagem || 'A Zone API recusou a solicitação.');
+  if (status >= 400 || data?.status === false || data?.success === false || data?.error) {
+    const error = new Error(data?.error || data?.message || data?.mensagem || `Falha na Zone API (HTTP ${status}).`);
+    error.zoneStatus = status;
+    throw error;
   }
   return data;
 }
