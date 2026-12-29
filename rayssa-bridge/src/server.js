@@ -194,7 +194,7 @@ app.use(express.json({ limit: '32kb' }))
 // O painel do dono nem é servido para visitantes ou contas comuns.
 app.get(['/painel', '/painel.html'], (req, res) => {
   const session = getMemberSession(req)
-  if (!session || !isOwnerEmail(session.user?.email)) return res.redirect('/inicio.html')
+  if (!session || !isVerifiedOwner(session.user)) return res.redirect('/inicio.html')
   res.setHeader('Cache-Control', 'no-store')
   return res.sendFile(path.join(__dirname, '..', 'public', 'painel.html'))
 })
@@ -285,6 +285,7 @@ function readMemberAuth(){
 function writeMemberAuth(st){ const tmp=`${MEMBER_AUTH_FILE}.tmp`; fs.writeFileSync(tmp,JSON.stringify(st,null,2)); fs.renameSync(tmp,MEMBER_AUTH_FILE) }
 function normEmail(v){ return String(v||'').trim().toLowerCase().slice(0,180) }
 function isOwnerEmail(v){ return normEmail(v) === normEmail(OWNER_USERNAME) }
+function isVerifiedOwner(user){ return user?.emailVerified === true && isOwnerEmail(user.email) }
 function validEmail(v){ return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) }
 function hashPassword(password,salt=crypto.randomBytes(16).toString('hex')){ return {salt,hash:crypto.pbkdf2Sync(String(password),salt,180000,64,'sha512').toString('hex')} }
 function verifyPassword(password,user){ if(!user?.passwordHash||!user?.passwordSalt)return false; const got=hashPassword(password,user.passwordSalt).hash; return safeEqual(got,user.passwordHash) }
@@ -299,13 +300,15 @@ function getMemberSession(req){
   const st=readMemberAuth(), ses=(st.sessions||[]).find(s=>s.token===token&&s.expiresAt>Date.now()); if(!ses)return null
   const user=(st.users||[]).find(u=>u.id===ses.userId); return user?{token,user}:null
 }
-function publicUser(u){return {id:u.id,name:u.name||'',email:u.email,provider:u.provider||'password',emailVerified:!!u.emailVerified,isOwner:isOwnerEmail(u.email),role:isOwnerEmail(u.email)?'owner':'member',createdAt:u.createdAt}}
+function publicUser(u){return {id:u.id,name:u.name||'',email:u.email,provider:u.provider||'password',emailVerified:!!u.emailVerified,isOwner:isVerifiedOwner(u),role:isVerifiedOwner(u)?'owner':'member',createdAt:u.createdAt}}
 function requireMember(req,res,next){const s=getMemberSession(req);if(!s)return res.status(401).json({ok:false,error:'unauthorized'});req.memberSession=s;next()}
 
 app.get('/api/auth/me', noStore, (req,res)=>{const s=getMemberSession(req);if(!s)return res.status(401).json({ok:false,error:'unauthorized'});res.json({ok:true,user:publicUser(s.user)})})
 app.post('/api/auth/register', sameOrigin, loginLimiter, (req,res)=>{
   const email=normEmail(req.body?.email),password=String(req.body?.password||''),name=String(req.body?.name||'').trim().slice(0,60)
   if(!validEmail(email))return res.status(400).json({ok:false,error:'invalid_email'}); if(password.length<8)return res.status(400).json({ok:false,error:'weak_password'})
+  // O e-mail administrativo não pode ser reivindicado por um cadastro sem verificação.
+  if(isOwnerEmail(email))return res.status(409).json({ok:false,error:'email_exists'})
   const st=readMemberAuth(); if(st.users.some(u=>u.email===email))return res.status(409).json({ok:false,error:'email_exists'})
   const p=hashPassword(password),user={id:crypto.randomUUID(),name,email,passwordSalt:p.salt,passwordHash:p.hash,provider:'password',emailVerified:false,createdAt:Date.now()}; st.users.push(user); writeMemberAuth(st); createMemberSession(user.id,res); res.status(201).json({ok:true,user:publicUser(user)})
 })
@@ -394,7 +397,7 @@ app.get('/auth/google/callback', async (req,res)=>{
 
 function getOwnerMemberSession(req) {
   const session = getMemberSession(req)
-  return session && isOwnerEmail(session.user?.email) ? session : null
+  return session && isVerifiedOwner(session.user) ? session : null
 }
 function requireOwner(req, res, next) {
   const session = getOwnerMemberSession(req)
@@ -706,7 +709,7 @@ app.get('/api/member/profile', requireMember, noStore, (req,res)=>{
   res.json({ok:true,profile:publicMemberProfile(st,email,req.memberSession.user)})
 })
 app.get('/api/support/profile', noStore, siteLimiter, (_req,res)=>{
-  const auth=readMemberAuth(), user=(auth.users||[]).find(u=>normEmail(u.email)===normEmail(OWNER_USERNAME))
+  const auth=readMemberAuth(), user=(auth.users||[]).find(u=>isVerifiedOwner(u))
   res.json({ok:true,profile:{displayName:user?.name||'Luis',avatarUrl:'/api/support/avatar'}})
 })
 app.get('/api/support/avatar', noStore, siteLimiter, (_req,res)=>{
