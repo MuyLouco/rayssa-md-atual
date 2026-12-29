@@ -21,7 +21,7 @@ const SESSION_TTL = 12 * 60 * 60 * 1000
 const sessions = new Map()
 const pendingPublic = new Map()
 
-const DEFAULT_GOOGLE_CLIENT_ID = '734935966384-qan7ovtnp66hcnur5ef1gmr448rc7l75.apps.googleusercontent.com'
+const DEFAULT_GOOGLE_CLIENT_ID = '734935966384-m44bh3d9mnkksjnafbgkm8dv7ng8u368.apps.googleusercontent.com'
 
 function googleOAuthConfig() {
   return {
