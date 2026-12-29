@@ -85,6 +85,26 @@ jobs:
           fs.writeFileSync('command-smoke.json',JSON.stringify(rows,null,2));
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'\n## Simulacao de comandos (sem WhatsApp)\n\n'+rows.map(r=>'- '+r.name+': '+r.status+' ('+r.ms+' ms)').join('\n')+'\n');
           NODE
+      - name: Consolidar relatorio para painel
+        if: always()
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const load=JSON.parse(fs.readFileSync('command-diagnostics.json','utf8'));
+          const smoke=JSON.parse(fs.readFileSync('command-smoke.json','utf8'));
+          const commands=load.rows.flatMap(row=>row.commands.map(cmd=>{
+            const test=smoke.find(s=>s.file===row.file&&s.name===cmd.name);
+            return {name:cmd.name,aliases:cmd.aliases,category:row.file.split('/')[2],file:row.file,loadStatus:row.status,loadMs:row.ms,executionStatus:test?.status||'not_tested',executionMs:test?.ms??null,error:test?.error||row.error||null};
+          }));
+          const failures=load.rows.filter(r=>!['loaded','helper'].includes(r.status));
+          const totals={commands:commands.length,passed:commands.filter(c=>c.executionStatus==='passed').length,failed:commands.filter(c=>c.executionStatus==='failed').length,notTested:commands.filter(c=>c.executionStatus==='not_tested').length,loadFailures:failures.length,collisions:load.collisions.length};
+          const report={schemaVersion:1,generatedAt:new Date().toISOString(),commit:process.env.GITHUB_SHA,runId:process.env.GITHUB_RUN_ID,totals,commands,failures,collisions:load.collisions};
+          fs.writeFileSync('diagnostics-dashboard.json',JSON.stringify(report,null,2));
+          const safe=x=>String(x).replaceAll('|','/').replace(/[<>\r\n]/g,' ');
+          const lines=['## Cobertura de execucao','',...Object.entries(totals).map(([k,v])=>'- '+k+': '+v),'','### Falhas de carregamento',...failures.map(r=>'- '+safe(r.file)+': '+safe(r.status)+' / '+safe(r.error)),'','### Colisoes de nomes',...load.collisions.map(c=>'- '+safe(c.name)+': '+safe(c.previous)+' / '+safe(c.current)),'','### Testes de execucao com falha',...smoke.filter(r=>r.status==='failed').map(r=>'- '+safe(r.name)+': '+safe(r.error||'resposta inesperada'))];
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,lines.join('\n')+'\n');
+          NODE
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -92,3 +112,4 @@ jobs:
           path: |
             command-diagnostics.json
             command-smoke.json
+            diagnostics-dashboard.json
