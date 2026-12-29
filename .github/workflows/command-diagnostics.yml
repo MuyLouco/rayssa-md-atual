@@ -1,6 +1,8 @@
 name: Diagnostico de comandos Rayssa
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '23 8 * * *'
   push:
     branches: [main]
     paths: ['src/**', 'package*.json', '.github/workflows/command-diagnostics.yml']
@@ -43,7 +45,7 @@ jobs:
             const commands=result.commands||[];
             const status=p.error?.code==='ETIMEDOUT'?'timeout':p.status!==0||!line?'import_error':commands.some(c=>typeof c.name!=='string'||!c.executable)?'invalid_command':commands.length?'loaded':'helper';
             rows.push({file,status,ms:Date.now()-start,commands,error:result.error||p.error?.code||null});
-            for(const c of commands)for(const name of new Set([c.name,...c.aliases].map(x=>String(x).toLowerCase()))){
+            for(const c of commands)for(const name of new Set([c.name,...c.aliases].map(x=>String(x).trim().toLowerCase()))){
               if(names.has(name))collisions.push({name,previous:names.get(name),current:file});
               names.set(name,file);
             }
@@ -99,7 +101,9 @@ jobs:
           }));
           const failures=load.rows.filter(r=>!['loaded','helper'].includes(r.status));
           const totals={commands:commands.length,passed:commands.filter(c=>c.executionStatus==='passed').length,failed:commands.filter(c=>c.executionStatus==='failed').length,notTested:commands.filter(c=>c.executionStatus==='not_tested').length,loadFailures:failures.length,collisions:load.collisions.length};
-          const report={schemaVersion:1,generatedAt:new Date().toISOString(),commit:process.env.GITHUB_SHA,runId:process.env.GITHUB_RUN_ID,totals,commands,failures,collisions:load.collisions};
+          const categories=Object.entries(Object.groupBy(commands,c=>c.category)).map(([category,items])=>({category,total:items.length,loaded:items.filter(c=>c.loadStatus==='loaded').length,passed:items.filter(c=>c.executionStatus==='passed').length,failed:items.filter(c=>c.executionStatus==='failed').length,notTested:items.filter(c=>c.executionStatus==='not_tested').length}));
+          const checks=commands.map(c=>({name:c.name,file:c.file,category:c.category,validName:typeof c.name==='string'&&c.name.trim().length>0,validAliases:c.aliases.every(a=>typeof a==='string'&&a.trim().length>0),duplicateAliases:new Set(c.aliases.map(a=>String(a).trim().toLowerCase())).size!==c.aliases.length}));
+          const report={schemaVersion:1,categories,checks,coverage:{execution:commands.length?Math.round(10000*(totals.passed+totals.failed)/commands.length)/100:0,structural:commands.length?Math.round(10000*commands.filter(c=>c.loadStatus==='loaded').length/commands.length)/100:0},generatedAt:new Date().toISOString(),commit:process.env.GITHUB_SHA,runId:process.env.GITHUB_RUN_ID,totals,commands,failures,collisions:load.collisions};
           fs.writeFileSync('diagnostics-dashboard.json',JSON.stringify(report,null,2));
           const safe=x=>String(x).replaceAll('|','/').replace(/[<>\r\n]/g,' ');
           const lines=['## Cobertura de execucao','',...Object.entries(totals).map(([k,v])=>'- '+k+': '+v),'','### Falhas de carregamento',...failures.map(r=>'- '+safe(r.file)+': '+safe(r.status)+' / '+safe(r.error)),'','### Colisoes de nomes',...load.collisions.map(c=>'- '+safe(c.name)+': '+safe(c.previous)+' / '+safe(c.current)),'','### Testes de execucao com falha',...smoke.filter(r=>r.status==='failed').map(r=>'- '+safe(r.name)+': '+safe(r.error||'resposta inesperada'))];
