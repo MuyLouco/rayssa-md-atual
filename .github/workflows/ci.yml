@@ -23,3 +23,5 @@ jobs:
         run: npm ci --prefix rayssa-bridge
       - name: Verificar sintaxe do bot e do Bridge
         run: npm run check
+      - name: Testar leitura de áudio enviado
+        run: node --test tests/call-attachment.test.js

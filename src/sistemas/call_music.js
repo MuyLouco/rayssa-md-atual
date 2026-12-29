@@ -65,13 +65,14 @@ export function clearCallMusic(groupJid) {
   return state || null;
 }
 
-export async function audioToPcm(buffer) {
+export async function audioToPcm(buffer, { maxSeconds = 0 } = {}) {
   const input = tmp(".audio");
   const output = tmp(".pcm");
   fs.writeFileSync(input, buffer);
   try {
     await new Promise((resolve, reject) => {
-      const ff = spawn(ffmpegBin(), ["-hide_banner", "-loglevel", "error", "-y", "-i", input, "-vn", "-f", "s16le", "-acodec", "pcm_s16le", "-ac", "1", "-ar", "16000", output]);
+      const durationLimit = maxSeconds > 0 ? ["-t", String(maxSeconds + 1)] : [];
+      const ff = spawn(ffmpegBin(), ["-hide_banner", "-loglevel", "error", "-y", "-protocol_whitelist", "file,pipe", "-i", input, ...durationLimit, "-vn", "-f", "s16le", "-acodec", "pcm_s16le", "-ac", "1", "-ar", "16000", output]);
       let err = "";
       const timer = setTimeout(() => { try { ff.kill("SIGKILL"); } catch {} reject(new Error("conversão demorou demais")); }, 180000);
       ff.stderr.on("data", d => { err += d.toString(); });
@@ -84,6 +85,7 @@ export async function audioToPcm(buffer) {
     });
     const pcm = fs.readFileSync(output);
     if (pcm.length < 3200) throw new Error("áudio convertido ficou vazio");
+    if (maxSeconds > 0 && pcm.length > maxSeconds * 32000) throw new Error("O áudio deve ter até 15 minutos.");
     return pcm;
   } finally {
     try { fs.unlinkSync(input); } catch {}
