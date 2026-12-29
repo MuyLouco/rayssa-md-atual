@@ -113,3 +113,17 @@ jobs:
             command-diagnostics.json
             command-smoke.json
             diagnostics-dashboard.json
+      - name: Sincronizar painel administrativo
+        if: success()
+        env:
+          DIAGNOSTICS_TOKEN: ${{ secrets.RAYSSA_DIAGNOSTICS_TOKEN }}
+        run: |
+          if [ -z "$DIAGNOSTICS_TOKEN" ]; then
+            echo "::notice::Sincronizacao pendente: configure RAYSSA_DIAGNOSTICS_TOKEN."
+            exit 0
+          fi
+          curl --fail --silent --show-error --max-time 30 -X POST \
+            -H "Authorization: Bearer $DIAGNOSTICS_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data-binary @diagnostics-dashboard.json \
+            https://rayssamd.shop/api/diagnostics/ingest
