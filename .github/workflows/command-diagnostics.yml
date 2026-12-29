@@ -126,4 +126,4 @@ jobs:
             -H "Authorization: Bearer $DIAGNOSTICS_TOKEN" \
             -H "Content-Type: application/json" \
             --data-binary @diagnostics-dashboard.json \
-            https://rayssamd.shop/api/diagnostics/ingest
+            https://rayssa-api.wispbyte.app/api/diagnostics/ingest
