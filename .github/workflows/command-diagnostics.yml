@@ -5,13 +5,16 @@ on:
     - cron: '23 8 * * *'
   push:
     branches: [main]
-    paths: ['src/**', 'package*.json', '.github/workflows/command-diagnostics.yml']
+    paths: ['src/**', 'package*.json', 'scripts/diagnostics*.mjs', 'tests/**', '.github/workflows/command-diagnostics.yml']
 permissions:
   contents: read
+concurrency:
+  group: rayssa-command-diagnostics
+  cancel-in-progress: true
 jobs:
   diagnostics:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,97 +22,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Auditar modulos sem executar comandos
-        shell: bash
-        run: |
-          node --input-type=module <<'NODE'
-          import fs from 'node:fs';
-          import path from 'node:path';
-          import { spawnSync } from 'node:child_process';
-          const root = 'src/comandos';
-          const files = ['geral','vip','admin','dono'].flatMap(category => fs.readdirSync(path.join(root,category),{recursive:true}).filter(x=>x.endsWith('.js')).map(x=>path.join(root,category,x)).filter(x=>fs.statSync(x).isFile()));
-          const probe = `import {pathToFileURL} from 'node:url';
-          try {
-            const m=await import(pathToFileURL(process.argv[1]).href);
-            const exp=m.default??m;
-            const commands=(Array.isArray(exp)?exp:[exp]).filter(c=>c?.nome).map(c=>({name:c.nome,aliases:Array.isArray(c.aliases)?c.aliases:[],executable:typeof c.executar==='function'}));
-            console.log('RAYSSA_DIAG:'+JSON.stringify({commands}));
-            process.exit(0);
-          } catch(e){console.log('RAYSSA_DIAG:'+JSON.stringify({error:e.code||e.name}));process.exit(1);}`;
-          const rows=[], names=new Map(), collisions=[];
-          for(const file of files){
-            const start=Date.now();
-            const p=spawnSync(process.execPath,['--input-type=module','-e',probe,path.resolve(file)],{timeout:2000,encoding:'utf8',maxBuffer:1024*1024,env:{PATH:process.env.PATH,HOME:process.env.HOME,CI:'true',NODE_ENV:'test'}});
-            const line=(p.stdout||'').split('\n').filter(x=>x.startsWith('RAYSSA_DIAG:')).at(-1);
-            let result={};try{if(line)result=JSON.parse(line.slice(12));}catch{}
-            const commands=result.commands||[];
-            const status=p.error?.code==='ETIMEDOUT'?'timeout':p.status!==0||!line?'import_error':commands.some(c=>typeof c.name!=='string'||!c.executable)?'invalid_command':commands.length?'loaded':'helper';
-            rows.push({file,status,ms:Date.now()-start,commands,error:result.error||p.error?.code||null});
-            for(const c of commands)for(const name of new Set([c.name,...c.aliases].map(x=>String(x).trim().toLowerCase()))){
-              if(names.has(name))collisions.push({name,previous:names.get(name),current:file});
-              names.set(name,file);
-            }
-          }
-          const counts={};for(const r of rows)counts[r.status]=(counts[r.status]||0)+1;
-          fs.writeFileSync('command-diagnostics.json',JSON.stringify({generatedAt:new Date().toISOString(),counts,collisions,rows},null,2));
-          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'## Diagnostico de carregamento\n\n'+Object.entries(counts).map(([k,v])=>'- '+k+': '+v).join('\n')+'\n- Colisoes: '+collisions.length+'\n\nNenhum comando foi executado. Consulte o artefato JSON.\n');
-          NODE
-      - name: Simular comandos informativos
-        if: always()
-        shell: bash
-        run: |
-          node --input-type=module <<'NODE'
-          import fs from 'node:fs';
-          import { spawnSync } from 'node:child_process';
-          const cases=[
-            ['hora','src/comandos/geral/info/horadata.js','',String(new Date().getFullYear())],
-            ['ping','src/comandos/geral/info/ping.js','','ms'],
-            ['prefixo','src/comandos/geral/info/prefixo.js','','!menu'],
-            ...['tiktok','tiktok2','tiktok3','tiktok4','tiktok5','tiktok6','playvid','facebook','instagram','p','p2','p3','p4'].map(n=>[n,'src/comandos/geral/midia/'+n+'.js','','!'+n]),
-            ...['facebook','instagram'].map(n=>[n,'src/comandos/geral/midia/'+n+'.js','invalid-input','link válido'])
-          ];
-          const probe=`import {pathToFileURL} from 'node:url';import path from 'node:path';
-          const [file,arg,expected]=process.argv.slice(1);
-          try{
-            const cmd=(await import(pathToFileURL(path.resolve(file)).href)).default;
-            const replies=[];
-            const ctx={args:arg?[arg]:[],prefixo:'!',eGrupo:false,msg:{},_receivedAt:Date.now(),reply:async x=>{replies.push(String(x));},react:async()=>{},conn:{sendMessage:async()=>{throw Error('unexpected sendMessage');}}};
-            await cmd.executar(ctx);
-            console.log('SMOKE:'+JSON.stringify({passed:replies.some(x=>x.includes(expected)),replies:replies.length}));
-            process.exit(0);
-          }catch(e){console.log('SMOKE:'+JSON.stringify({passed:false,error:e.code||e.name}));process.exit(1);}`;
-          const rows=cases.map(([name,file,arg,expected])=>{
-            const start=Date.now();
-            const p=spawnSync(process.execPath,['--input-type=module','-e',probe,file,arg,expected],{timeout:5000,encoding:'utf8',env:{PATH:process.env.PATH,HOME:process.env.HOME,CI:'true',NODE_ENV:'test'}});
-            const line=(p.stdout||'').split('\n').filter(x=>x.startsWith('SMOKE:')).at(-1);
-            let result={};try{if(line)result=JSON.parse(line.slice(6));}catch{}
-            return {name,file,scenario:arg?'invalid_argument':'basic_response',ms:Date.now()-start,status:p.status===0&&result.passed?'passed':'failed',error:result.error||p.error?.code||null};
-          });
-          fs.writeFileSync('command-smoke.json',JSON.stringify(rows,null,2));
-          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'\n## Simulacao de comandos (sem WhatsApp)\n\n'+rows.map(r=>'- '+r.name+': '+r.status+' ('+r.ms+' ms)').join('\n')+'\n');
-          NODE
-      - name: Consolidar relatorio para painel
-        if: always()
-        shell: bash
-        run: |
-          node --input-type=module <<'NODE'
-          import fs from 'node:fs';
-          const load=JSON.parse(fs.readFileSync('command-diagnostics.json','utf8'));
-          const smoke=JSON.parse(fs.readFileSync('command-smoke.json','utf8'));
-          const commands=load.rows.flatMap(row=>row.commands.map(cmd=>{
-            const tests=smoke.filter(s=>s.file===row.file&&s.name===cmd.name);const test=tests.length?{status:tests.every(t=>t.status==='passed')?'passed':'failed',ms:tests.reduce((sum,t)=>sum+t.ms,0),error:tests.find(t=>t.status==='failed')?.error||null}:null;
-            return {name:cmd.name,aliases:cmd.aliases,category:row.file.split('/')[2],file:row.file,loadStatus:row.status,loadMs:row.ms,executionStatus:test?.status||'not_tested',executionMs:test?.ms??null,scenarios:tests,error:test?.error||row.error||null};
-          }));
-          const failures=load.rows.filter(r=>!['loaded','helper'].includes(r.status));
-          const totals={commands:commands.length,passed:commands.filter(c=>c.executionStatus==='passed').length,failed:commands.filter(c=>c.executionStatus==='failed').length,notTested:commands.filter(c=>c.executionStatus==='not_tested').length,loadFailures:failures.length,collisions:load.collisions.length};
-          const categories=Object.entries(Object.groupBy(commands,c=>c.category)).map(([category,items])=>({category,total:items.length,loaded:items.filter(c=>c.loadStatus==='loaded').length,passed:items.filter(c=>c.executionStatus==='passed').length,failed:items.filter(c=>c.executionStatus==='failed').length,notTested:items.filter(c=>c.executionStatus==='not_tested').length}));
-          const checks=commands.map(c=>({name:c.name,file:c.file,category:c.category,validName:typeof c.name==='string'&&c.name.trim().length>0,validAliases:c.aliases.every(a=>typeof a==='string'&&a.trim().length>0),duplicateAliases:new Set(c.aliases.map(a=>String(a).trim().toLowerCase())).size!==c.aliases.length}));
-          const report={schemaVersion:1,categories,checks,coverage:{execution:commands.length?Math.round(10000*(totals.passed+totals.failed)/commands.length)/100:0,structural:commands.length?Math.round(10000*commands.filter(c=>c.loadStatus==='loaded').length/commands.length)/100:0},generatedAt:new Date().toISOString(),commit:process.env.GITHUB_SHA,runId:process.env.GITHUB_RUN_ID,totals,commands,failures,collisions:load.collisions};
-          fs.writeFileSync('diagnostics-dashboard.json',JSON.stringify(report,null,2));
-          const safe=x=>String(x).replaceAll('|','/').replace(/[<>\r\n]/g,' ');
-          const lines=['## Cobertura de execucao','',...Object.entries(totals).map(([k,v])=>'- '+k+': '+v),'','### Falhas de carregamento',...failures.map(r=>'- '+safe(r.file)+': '+safe(r.status)+' / '+safe(r.error)),'','### Colisoes de nomes',...load.collisions.map(c=>'- '+safe(c.name)+': '+safe(c.previous)+' / '+safe(c.current)),'','### Testes de execucao com falha',...smoke.filter(r=>r.status==='failed').map(r=>'- '+safe(r.name)+': '+safe(r.error||'resposta inesperada'))];
-          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,lines.join('\n')+'\n');
-          NODE
+      - name: Executar auditoria isolada e cenarios automaticos
+        run: node scripts/diagnostics.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -127,8 +41,12 @@ jobs:
             echo "::notice::Sincronizacao pendente: configure RAYSSA_DIAGNOSTICS_TOKEN."
             exit 0
           fi
-          curl --fail --silent --show-error --max-time 30 -X POST \
+          curl --fail --silent --show-error --max-time 30 --retry 2 -X POST \
             -H "Authorization: Bearer $DIAGNOSTICS_TOKEN" \
             -H "Content-Type: application/json" \
             --data-binary @diagnostics-dashboard.json \
             https://rayssa-api.wispbyte.app/api/diagnostics/ingest
+      - name: Sinalizar regressões após publicar relatório
+        if: success()
+        run: |
+          node --input-type=module -e 'import fs from "node:fs";const r=JSON.parse(fs.readFileSync("diagnostics-dashboard.json"));if(r.totals.scenariosFailed||r.totals.scenariosNotRun||r.totals.suitesFailed){console.error("Cenários com falha ou não executados. Consulte o relatório.");process.exit(1)}'
