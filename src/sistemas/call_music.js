@@ -168,22 +168,16 @@ async function startAudioForState(conn, state, reason = "call-event") {
 
     // 1.1.6 playCallAudio awaits media.playAudio(), which calls entry.audio.playPcm().
     await conn.playCallAudio(state.callId, state.pcmBuffer);
+    if (byCall.get(state.callId)!==current || current.stopped) return false;
 
     current.audioStarted = true;
     current.startedAt = Date.now();
     current.status = "playing";
     current.lastError = null;
 
-    const durationMs = Math.ceil((current.pcmBuffer.length / 32000) * 1000);
-    current.endTimer = setTimeout(async () => {
-      const active = byCall.get(state.callId);
-      if (!active || active.stopped) return;
-      active.stopped = true;
-      try { await conn.stopCallMedia(state.callId); } catch {}
-      try { await conn.endCall(state.callId); } catch {}
-      clearCallMusic(active.groupJid);
-    }, durationMs + 1200);
-    current.endTimer.unref?.();
+    current.resumeCursor = 0;
+    current.resumeAt = Date.now();
+    scheduleTrackEnd(conn, current, 0);
 
     try { await current.onStarted?.(); } catch {}
     return true;
@@ -268,12 +262,129 @@ export function armCallMusicWatchdog(conn, groupJid) {
   return watchdog;
 }
 
-export async function stopGroupCallMusic(conn, groupJid) {
+const PCM_BYTES_PER_SECOND = 32000;
+const durationMsOf = state => Math.floor((state.pcmBuffer?.length || 0) * 1000 / PCM_BYTES_PER_SECOND);
+const audioSession = (conn, state) => hasConnectedPeer(conn, state.callId) ? conn.calls[state.callId].audio : null;
+
+function actualCursor(conn, state) {
+  if (state.status === "paused") return state.pausedCursor || 0;
+  if (!state.audioStarted) return 0;
+  try {
+    const track = audioSession(conn, state)?.getTrackState();
+    if (Buffer.isBuffer(track?.track) && Number.isFinite(track.cursor)) {
+      state.lastCursor = Math.max(0, Math.min(state.pcmBuffer.length, track.cursor));
+      return state.lastCursor;
+    }
+    // On media reconnect the vendor preserves a cursor for the new session.
+    const pending = conn?.calls?.[state.callId]?.pendingAudioResume;
+    if (Buffer.isBuffer(pending?.track) && Number.isFinite(pending.cursor)) {
+      state.lastCursor = Math.max(0, Math.min(state.pcmBuffer.length, pending.cursor));
+      return state.lastCursor;
+    }
+    // The transport returns a null track after the last frame. Do not invent elapsed time while reconnecting.
+    if (track && !track.track && state.resumeAt && Date.now() - state.resumeAt >= (state.pcmBuffer.length-(state.resumeCursor||0))/PCM_BYTES_PER_SECOND*1000) return state.pcmBuffer.length;
+  } catch {}
+  return state.lastCursor || 0;
+}
+
+export function getCallPlayerSnapshot(conn, groupJid) {
   const state = byGroup.get(groupJid);
-  if (!state) return false;
-  state.stopped = true;
-  clearCallMusic(groupJid);
-  try { conn.stopCallAudio(state.callId); } catch {}
-  try { await conn.endCall(state.callId); } catch {}
+  if (!state) return null;
+  const durationMs = durationMsOf(state);
+  const positionMs = Math.min(durationMs, Math.floor(actualCursor(conn,state)*1000/PCM_BYTES_PER_SECOND));
+  const audio = audioSession(conn,state);
+  const status = state.stopping ? "stopping" : state.audioFatal || state.stopError ? "error" : state.status;
+  const transportReady = !!audio;
+  return {
+    groupJid: state.groupJid, callId: state.callId, groupName: String(state.groupName || "Grupo em chamada").slice(0,120),
+    title: String(state.titulo || "Áudio").slice(0,120),
+    status, durationMs, positionMs,
+    canPause: status === "playing" && transportReady && positionMs < durationMs,
+    canResume: status === "paused" && transportReady && positionMs < durationMs,
+    canSeek: ["playing","paused"].includes(status) && transportReady && durationMs > 0,
+    canStop: !state.stopping,
+    updatedAt: Date.now(),
+  };
+}
+export function listCallPlayerSnapshots(conn) {
+  return [...byGroup.keys()].map(groupJid=>getCallPlayerSnapshot(conn,groupJid)).filter(Boolean);
+}
+
+function scheduleTrackEnd(conn, state, cursor) {
+  if (state.endTimer) clearTimeout(state.endTimer);
+  const remaining = Math.max(0, (state.pcmBuffer.length-cursor)/PCM_BYTES_PER_SECOND*1000);
+  state.endTimer = setTimeout(async () => {
+    if(byGroup.get(state.groupJid)!==state || state.status!=="playing" || state.stopping)return;
+    // A reconnect may have interrupted media; re-arm using the measured remainder.
+    const measured = actualCursor(conn,state);
+    const audio = audioSession(conn,state);
+    let running;try{running=audio?.getTrackState?.()}catch{}
+    if (Buffer.isBuffer(running?.track)&&measured<state.pcmBuffer.length-3200) {
+      scheduleTrackEnd(conn,state,measured);
+      return;
+    }
+    try { await stopGroupCallMusic(conn,state.groupJid,state.callId); } catch {}
+  }, remaining+1200);
+  state.endTimer.unref?.();
+}
+
+export function controlCallPlayer(conn, groupJid, expectedCallId, action, seconds) {
+  const state = byGroup.get(groupJid);
+  if (!state || state.callId !== expectedCallId) throw new Error("A chamada mudou ou foi encerrada. Atualize o player.");
+  if (state.stopping || state.stopError || state.audioFatal) throw new Error("Player indisponível; encerre a call e tente de novo.");
+  const audio = audioSession(conn,state);
+  if (!audio || !state.audioStarted) throw new Error("Aguarde a conexão do áudio da call.");
+  if (!["playing","paused"].includes(state.status)) throw new Error("A reprodução ainda não está pronta.");
+  const duration = state.pcmBuffer.length;
+  let cursor = actualCursor(conn,state);
+  if (action==="pause") {
+    if (state.status!=="playing") throw new Error("O áudio já está pausado.");
+    const track = audio.getTrackState();
+    if (!Buffer.isBuffer(track?.track)||cursor>=duration) throw new Error("A faixa terminou ou está reconectando.");
+    audio.stopTrack();
+    state.pausedCursor=cursor;state.lastCursor=cursor;state.status="paused";
+    if(state.endTimer)clearTimeout(state.endTimer);
+    state.endTimer=null;
+  } else if (action==="resume") {
+    if(state.status!=="paused")throw new Error("O áudio já está tocando.");
+    if(cursor>=duration)throw new Error("A faixa terminou.");
+    audio.resumeTrack(state.pcmBuffer,cursor,true);
+    state.status="playing";state.resumeCursor=cursor;state.resumeAt=Date.now();state.lastCursor=cursor;
+    scheduleTrackEnd(conn,state,cursor);
+  } else if (action==="skip") {
+    if(!Number.isFinite(seconds)||Math.abs(seconds)>60||Math.abs(seconds)<1)throw new Error("Avance ou volte entre 1 e 60 segundos.");
+    if(state.status==="playing"&&!Buffer.isBuffer(audio.getTrackState()?.track))throw new Error("A faixa terminou ou está reconectando.");
+    // Position is an even PCM byte offset; keep one sample available near the end.
+    cursor=Math.max(0,Math.min(Math.max(0,duration-2),Math.round((cursor+seconds*PCM_BYTES_PER_SECOND)/2)*2));
+    if(state.status==="paused"){state.pausedCursor=cursor;state.lastCursor=cursor;}
+    else {
+      audio.resumeTrack(state.pcmBuffer,cursor,true);
+      state.resumeCursor=cursor;state.resumeAt=Date.now();state.lastCursor=cursor;
+      scheduleTrackEnd(conn,state,cursor);
+    }
+  } else throw new Error("Controle desconhecido.");
+  return getCallPlayerSnapshot(conn,groupJid);
+}
+
+export async function stopGroupCallMusic(conn, groupJid, expectedCallId) {
+  const state = byGroup.get(groupJid);
+  if (!state || (expectedCallId&&state.callId!==expectedCallId)) return false;
+  if(state.stopping)throw new Error("A chamada já está sendo encerrada.");
+  state.stopping=true;state.stopped=true;
+  if(state.watchdog)clearInterval(state.watchdog);
+  if(state.timeout)clearTimeout(state.timeout);
+  if(state.endTimer)clearTimeout(state.endTimer);
+  try {
+    if(typeof conn.stopCallMedia==="function")await conn.stopCallMedia(state.callId);
+    else await conn.stopCallAudio?.(state.callId);
+  }catch{}
+  try {
+    await conn.endCall(state.callId);
+  }catch(error){
+    if(byGroup.get(groupJid)!==state)return true;
+    state.stopping=false;state.stopError=true;state.status="error";
+    throw new Error("Não foi possível confirmar o encerramento da chamada. Tente novamente.");
+  }
+  if(byGroup.get(groupJid)===state)clearCallMusic(groupJid);
   return true;
 }

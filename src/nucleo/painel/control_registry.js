@@ -12,6 +12,7 @@ import { getNglPublicSession, submitNgl } from '../../sistemas/ngl.js';
 import { getPppPublicSession, submitPpp } from '../../sistemas/ppp.js';
 import { criarPagamentoSite, statusPagamentoSite, ativarPagamentoSite, criarRecargaSaldoSite, statusRecargaSaldoSite, setConn as setPagamentoConn } from '../../sistemas/pagamento.js';
 import { getSaldo, historicoUsuario, adicionarSaldo, removerSaldo } from '../../sistemas/saldo.js';
+import { registerCallPlayerActions } from './call_player_actions.js';
 import { PLANOS_VIP, PLANOS_VIPGP, getVip, getVipGrupo, comprarVip, comprarVipGrupo, formatarTempoVip } from '../../sistemas/vip.js';
 
 const MAX_ACTION_LEN = 80;
@@ -226,6 +227,8 @@ export function createControlRegistry({ apiKey }) {
       return { groupName: group.name, message };
     },
   });
+
+  registerCallPlayerActions({register,getConn:()=>getSocket()||global.conn,tokenFor:value=>makeToken(apiKey,value,'call-player')});
 
   register('rent.list', {
     description: 'Lista aluguéis ativos com dados completos para o painel do dono.',

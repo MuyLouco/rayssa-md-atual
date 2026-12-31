@@ -11,8 +11,11 @@ export default {
   async executar(ctx) {
     if (!ctx.eDono) return ctx.reply(__rmd_wrap("👑 Este comando é exclusivo do meu dono."));
     if (!getCallMusic(ctx.jid)) return ctx.reply(__rmd_wrap("🎧 Não existe call de música ativa neste grupo."));
-    await stopGroupCallMusic(ctx.conn, ctx.jid);
-    await ctx.react?.("⏹️");
-    return ctx.reply(__rmd_wrap("⏹️ Música parada e call encerrada."));
+    try {
+      const state=getCallMusic(ctx.jid);
+      if (!state || !await stopGroupCallMusic(ctx.conn, ctx.jid, state.callId)) return ctx.reply(__rmd_wrap("A call mudou. Consulte o player."));
+      await ctx.react?.("⏹️");
+      return ctx.reply(__rmd_wrap("⏹️ Música parada e call encerrada."));
+    } catch (e) { return ctx.reply(__rmd_wrap(String(e?.message || e).slice(0,200))); }
   },
 };

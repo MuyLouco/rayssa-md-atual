@@ -40,7 +40,7 @@ export function iniciarRayssaBridge({ onSiteEvent = async () => {} } = {}) {
     }
     try {
       const data = await registry.invoke(action, args, { source: event?.source || 'owner' });
-      logger.info(`[PAINEL] ✅ ${action}`);
+      if (action !== "call.player.list") logger.info(`[PAINEL] ✅ ${action}`);
       send('control.result', { requestId, action, ok: true, data });
     } catch (err) {
       logger.warn(`[PAINEL] ❌ ${action}: ${err?.message || err}`);
