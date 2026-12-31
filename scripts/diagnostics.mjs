@@ -33,7 +33,7 @@ async function audit(file){
   rows.push(row);
  }finally{await fs.rm(dir,{recursive:true,force:true})}
 }
-const suiteSpecs=[["zone-config","Configuração e falhas Zone","tests/zone-diagnostics.test.js"],["zone-media","Contrato de mídia Zone","tests/zone-media.test.js"],["call-attachment","Anexos de áudio em chamadas","tests/call-attachment.test.js"],["permissions","Matriz de permissões (resolver)","tests/diagnostics-permissions.test.js"]];
+const suiteSpecs=[["zone-config","Configuração e falhas Zone","tests/zone-diagnostics.test.js"],["zone-media","Contrato de mídia Zone","tests/zone-media.test.js"],["call-attachment","Anexos de áudio em chamadas","tests/call-attachment.test.js"],["call-player","Player de chamadas sincronizado","tests/call-player.test.js"],["permissions","Matriz de permissões (resolver)","tests/diagnostics-permissions.test.js"]];
 async function suite([id,label,file]){
  const dir=await fs.mkdtemp(path.join(work,"suite-")),start=Date.now();
  try{const p=await launch(["--test",file],dir,35000);const count=key=>Number(p.stdout.match(new RegExp("^# "+key+" (\\d+)$","m"))?.[1]||0);

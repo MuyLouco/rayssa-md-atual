@@ -61,13 +61,14 @@ export default {
         callId,
         pcmBuffer,
         titulo: info.titulo || termo,
+        groupName: String(ctx.nomeGrupo || ctx.groupName || "Grupo em chamada").slice(0,120),
         status: "waiting_peer",
         audioStarted: false,
         starting: false,
         stopped: false,
         createdAt: Date.now(),
         onStarted: async () => {
-          await ctx.reply(__rmd_wrap(`🎧 *Tocando na call*\n\n🎵 ${info.titulo || termo}\n⏹️ Para encerrar: *${ctx.prefixo}stopcall*`));
+          await ctx.reply(__rmd_wrap(`🎧 *Tocando na call*\n\n🎵 ${info.titulo || termo}\n🎛️ Player: *${ctx.prefixo}playercall*\n⏹️ Para encerrar: *${ctx.prefixo}stopcall*`));
         },
         onTimeout: async () => {
           await ctx.reply(__rmd_wrap("⚠️ Ninguém conectou ao áudio da call em 90s. Encerrei a chamada."));
@@ -78,11 +79,13 @@ export default {
       });
 
       armCallMusicWatchdog(ctx.conn, ctx.jid);
+      // Enrich the player without delaying the call or exposing the group JID to the site.
+      if (typeof ctx.conn.groupMetadata === "function") Promise.resolve().then(()=>ctx.conn.groupMetadata(ctx.jid)).then(meta=>{const live=getCallMusic(ctx.jid);if(live?.callId===callId&&meta?.subject)live.groupName=String(meta.subject).slice(0,120)}).catch(()=>{});
 
       return ctx.reply(__rmd_wrap(
         `📞 *Call aberta*\n\n` +
         `🎵 ${info.titulo || termo}\n` +
-        `Entre na chamada. A Rayssa vai começar quando detectar um peer de áudio conectado.`
+        `Entre na chamada. A Rayssa vai começar quando detectar um peer de áudio conectado.\n\n🎛️ Controle: ${ctx.prefixo}playercall`
       ));
     } catch (e) {
       if (callId) {
