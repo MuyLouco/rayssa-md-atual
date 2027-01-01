@@ -62,6 +62,8 @@ async function run(c,cmd){
   assert.equal(blocked,before,"external access attempted");
   const message=[...replies,...sent.map(x=>x.text||x.caption||"")].join("\n");
   if(c.expect)assert.ok(message.includes(c.expect),"expected response not found");
+  if(c.silent)assert.equal(replies.length+sent.length+reactions.length,0,"expected silent guard");
+  if(c.poll){assert.equal(sent.length,1,"unexpected poll deliveries");assert.deepEqual(sent[0].poll,{...c.poll,selectableCount:1});}
   for(const x of c.absent||[])assert.ok(!message.includes(x),"forbidden response");
   if(c.mentions!==undefined)assert.ok(sent.some(x=>x.mentions?.length===c.mentions),"wrong mentions");
   if(c.percent)assert.ok(/\b(?:100|[0-9]{1,2})%/.test(message),"percentage missing");
