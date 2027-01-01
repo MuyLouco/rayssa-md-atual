@@ -3,13 +3,16 @@ on:
   workflow_dispatch:
   schedule:
     - cron: '23 8 * * *'
+  pull_request:
+    branches: [main]
+    paths: ['src/**', 'package*.json', 'scripts/diagnostics*.mjs', 'tests/**', '.github/workflows/command-diagnostics.yml']
   push:
     branches: [main]
     paths: ['src/**', 'package*.json', 'scripts/diagnostics*.mjs', 'tests/**', '.github/workflows/command-diagnostics.yml']
 permissions:
   contents: read
 concurrency:
-  group: rayssa-command-diagnostics
+  group: rayssa-command-diagnostics-${{ github.event_name == 'pull_request' && github.ref || 'production' }}
   cancel-in-progress: true
 jobs:
   diagnostics:
@@ -33,7 +36,7 @@ jobs:
             command-smoke.json
             diagnostics-dashboard.json
       - name: Sincronizar painel administrativo
-        if: success()
+        if: success() && github.event_name != 'pull_request'
         env:
           DIAGNOSTICS_TOKEN: ${{ secrets.RAYSSA_DIAGNOSTICS_TOKEN }}
         run: |
