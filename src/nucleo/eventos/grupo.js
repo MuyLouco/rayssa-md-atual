@@ -9,6 +9,7 @@ import { resolverJidParticipante } from "../../ajudantes/grupo_helpers.js";
 import { onBotEnteredGroup } from "../../sistemas/pagamento.js";
 import { syncEntradaGrupo } from "../../sistemas/aniversario.js";
 import { syncSaidaGrupo } from "../../sistemas/aniversario.js";
+import { disableRpgOnJoin } from "../../rpg/services/groupService.js";
 
 // ════════════════════════════════════════════════════════ \\
 //   RAYSSA MD — nucleo/eventos/grupo.js                 \\
@@ -199,18 +200,21 @@ async function handleGroupParticipantsUpdate(update, conn) {
   
 
   const botNum = getBotNumber(conn);
+  const selfIds = new Set([botNum, conn?.user?.id, conn?.user?.lid, conn?.authState?.creds?.me?.id, conn?.authState?.creds?.me?.lid].map(v=>String(v||"").split(":")[0].split("@")[0].replace(/\D/g,"")).filter(Boolean));
 
   await Promise.all(
     participants.map((p) => {
       const jidReal = resolverJidParticipante(p);
       const num     = extractNumber(jidReal);
 
-      // Quando o PRÓPRIO BOT entra em um grupo → dispara hook de aluguel pendente
-      if (action === "add" && num === botNum) {
-        try {
-          
-          onBotEnteredGroup(conn, jid).catch(() => {});
-        } catch {}
+      // A própria conta não recebe boas-vindas, antifake ou despedida.
+      // Ao entrar (inclusive reentrada), Ray City exige uma nova ativação explícita.
+      if (num && selfIds.has(num)) {
+        if (action === "add") {
+          try { disableRpgOnJoin(jid); } catch (e) { logger.error(`[RPG] Não foi possível desativar na entrada: ${e.message}`); }
+          try { onBotEnteredGroup(conn, jid).catch(() => {}); } catch {}
+        }
+        return Promise.resolve();
       }
 
       // Sync aniversário global → grupo quando pessoa entra
