@@ -152,21 +152,73 @@ function removerSaldo(userJid, valor, descricao = "", referencia = "", opts = {}
  * Pagar um produto da MD usando saldo. Já aplica lealdade (cashback + créditos).
  * Retorna { ok, saldo, cashback, bonus, tier, faltam? }.
  */
-function pagarComSaldo(userJid, valor, produto, referencia = "") {
-  const r = removerSaldo(userJid, valor, `Compra: ${produto}`, referencia, { tipo: "compra" });
-  if (!r.ok) return r;
-
-  // Marca gasto e processa lealdade (lazy require evita ciclo)
+function aplicarLealdadeCompra(userJid, valor, produto, referencia) {
   Q.incGasto.run(Number(valor), userJid);
   let lealdade = { cashback: 0, bonus: 0, tier: null };
-  try {
-    
-    lealdade = L.processarCompra(userJid, Number(valor), produto, referencia);
-  } catch (e) {
-    logger?.warn?.(`[SALDO] lealdade falhou: ${e.message}`);
-  }
-
+  try { lealdade = L.processarCompra(userJid, Number(valor), produto, referencia); }
+  catch (e) { logger?.warn?.(`[SALDO] lealdade falhou: ${e.message}`); }
   return { ok: true, saldo: getSaldo(userJid), ...lealdade };
+}
+
+function pagarComSaldo(userJid, valor, produto, referencia = "") {
+  return db.transaction(() => {
+    const r = removerSaldo(userJid, valor, `Compra: ${produto}`, referencia, { tipo: "compra" });
+    if (!r.ok) return r;
+    return aplicarLealdadeCompra(userJid, valor, produto, referencia);
+  })();
+}
+
+// A reserva usa o próprio livro de transações; nenhum saldo fica apenas em memória.
+// Finalização, crédito de fidelidade e aluguel são confirmados na mesma transação SQLite.
+const Qreserva = {
+  find: db.prepare("SELECT * FROM saldo_transacoes WHERE user_jid=? AND referencia=? AND tipo IN ('reserva_aluguel','reserva_cancelada','compra') ORDER BY id LIMIT 1"),
+  pending: db.prepare("SELECT * FROM saldo_transacoes WHERE tipo='reserva_aluguel' AND referencia LIKE 'site-rent:%'"),
+  finish: db.prepare("UPDATE saldo_transacoes SET tipo=?, descricao=? WHERE id=? AND tipo='reserva_aluguel'"),
+};
+function referenciaReserva(orderId) {
+  if (!/^wallet_[A-Za-z0-9_-]{12,100}$/.test(String(orderId||""))) throw new Error("Identificação da compra inválida. Atualize o site.");
+  return "site-rent:"+orderId;
+}
+function reservarAluguel(userJid, valor, produto, orderId) {
+  const ref = referenciaReserva(orderId);
+  return db.transaction(() => {
+    const anterior = Qreserva.find.get(userJid, ref);
+    if (anterior) throw new Error("Esta compra já foi processada ou está em andamento. Confira sua carteira e seus grupos antes de repetir.");
+    const r = removerSaldo(userJid, valor, `Reserva: ${produto}`, ref, { tipo: "reserva_aluguel" });
+    if (!r.ok) throw new Error(r.msg);
+    return r;
+  })();
+}
+function confirmarReservaAluguel(userJid, produto, orderId) {
+  const ref = referenciaReserva(orderId);
+  return db.transaction(() => {
+    const row = Qreserva.find.get(userJid, ref);
+    if (!row || row.tipo !== "reserva_aluguel" || !(row.valor < 0)) throw new Error("Reserva de saldo não disponível.");
+    const changed = Qreserva.finish.run("compra", `Compra: ${produto}`, row.id);
+    if (changed.changes !== 1) throw new Error("Reserva de saldo já processada.");
+    return aplicarLealdadeCompra(userJid, -Number(row.valor), produto, ref);
+  })();
+}
+function estornarReservaAluguel(userJid, orderId) {
+  const ref = referenciaReserva(orderId);
+  return db.transaction(() => {
+    const row = Qreserva.find.get(userJid, ref);
+    if (!row || row.tipo !== "reserva_aluguel") return false;
+    if (Qreserva.finish.run("reserva_cancelada", "Reserva de aluguel cancelada", row.id).changes !== 1) return false;
+    const result = adicionarSaldo(userJid, -Number(row.valor), "Estorno de reserva de aluguel", ref, "estorno");
+    if (!result?.ok) throw new Error("Falha ao estornar reserva de aluguel.");
+    return true;
+  })();
+}
+// Na inicialização do processo único do bot, operações interrompidas são devolvidas.
+// Compras confirmadas nunca entram nesta consulta.
+function recuperarReservasAluguel() {
+  let count = 0;
+  for (const row of Qreserva.pending.all()) {
+    if (estornarReservaAluguel(row.user_jid, String(row.referencia).slice("site-rent:".length))) count++;
+  }
+  if (count) logger?.warn?.(`[SALDO] ${count} reserva(s) de aluguel interrompida(s) estornada(s).`);
+  return count;
 }
 
 function setSaldo(userJid, valor) {
@@ -255,6 +307,7 @@ export {
 
   // escrita
   adicionarSaldo, removerSaldo, pagarComSaldo, setSaldo,
+  reservarAluguel, confirmarReservaAluguel, estornarReservaAluguel, recuperarReservasAluguel,
   adicionarCortesia, consumirCortesia,
 
   // histórico
