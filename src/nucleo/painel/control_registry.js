@@ -5,17 +5,18 @@ import { db } from '../../banco/db.js';
 import {
   listAluguel, getAluguel, addAluguel, addAluguelDono, delAluguel,
   formatarTempoDetalhado, HORAS_INFINITO, getPlanosAluguel, setPrecoPlanoAluguel,
-  definirClienteAluguel, definirDonoAluguel, transferirGrupoAluguel, comprarAluguel, listarPlanosDoUsuario, transferirCliente,
+  definirClienteAluguel, definirDonoAluguel, transferirGrupoAluguel, comprarAluguel, listarPlanosDoUsuario, transferirCliente, setNomeGrupo,
 } from '../../sistemas/aluguel.js';
-import { isRpgEnabled, setRpgEnabled } from '../../rpg/services/groupService.js';
+import { isRpgEnabled, setRpgEnabled, disableRpgOnJoin } from '../../rpg/services/groupService.js';
 import { getNglPublicSession, submitNgl } from '../../sistemas/ngl.js';
 import { getPppPublicSession, submitPpp } from '../../sistemas/ppp.js';
 import { criarPagamentoSite, statusPagamentoSite, ativarPagamentoSite, criarRecargaSaldoSite, statusRecargaSaldoSite, setConn as setPagamentoConn } from '../../sistemas/pagamento.js';
-import { getSaldo, historicoUsuario, adicionarSaldo, removerSaldo } from '../../sistemas/saldo.js';
+import { getSaldo, historicoUsuario, adicionarSaldo, removerSaldo, reservarAluguel, confirmarReservaAluguel, estornarReservaAluguel, recuperarReservasAluguel } from '../../sistemas/saldo.js';
 import { registerCallPlayerActions } from './call_player_actions.js';
 import { PLANOS_VIP, PLANOS_VIPGP, getVip, getVipGrupo, comprarVip, comprarVipGrupo, formatarTempoVip } from '../../sistemas/vip.js';
 
 const MAX_ACTION_LEN = 80;
+let reservasRecuperadas = false;
 
 try {
   db.exec(`
@@ -64,7 +65,7 @@ function makeToken(apiKey, value, namespace = 'generic') {
     .slice(0, 32);
 }
 
-async function joinGroupVerified(conn, inviteCode) {
+async function joinGroupVerified(conn, inviteCode, beforeEntry = () => {}) {
   const code = String(inviteCode || '').trim();
   if (!conn || !code) throw new Error('Link de grupo inválido.');
   let info = null;
@@ -73,6 +74,8 @@ async function joinGroupVerified(conn, inviteCode) {
   }
   let groupJid = String(info?.id || '');
   let groupName = String(info?.subject || 'Grupo');
+  if (!groupJid.endsWith('@g.us')) throw new Error('Não foi possível identificar o grupo do convite.');
+  beforeEntry(groupJid);
 
   const participating = async () => {
     try {
@@ -84,7 +87,7 @@ async function joinGroupVerified(conn, inviteCode) {
       try {
         const meta = await conn.groupMetadata(groupJid);
         const me = String(conn?.user?.id || '').split(':')[0].split('@')[0].replace(/\D/g, '');
-        const inside = !me || (meta?.participants || []).some(p => String(p?.id || '').split(':')[0].split('@')[0].replace(/\D/g, '') === me);
+        const inside = Boolean(me) && (meta?.participants || []).some(p => [p?.id,p?.phoneNumber,p?.jid,p?.lid].some(id => String(id||'').split(':')[0].split('@')[0].replace(/\D/g,'')===me));
         if (meta?.id && inside) return { groupJid: String(meta.id), groupName: String(meta.subject || groupName) };
       } catch {}
     }
@@ -92,19 +95,21 @@ async function joinGroupVerified(conn, inviteCode) {
   };
 
   const already = await participating();
-  if (already) return already;
+  if (already) return {...already,newlyJoined:false};
 
   let joinError = null, joinResult = null;
   try {
+    // Desativa antes da entrada por convite para evitar prêmio na primeira mensagem.
+    disableRpgOnJoin(groupJid);
     joinResult = await conn.groupAcceptInvite(code);
     const ret = typeof joinResult === 'string' ? joinResult : (joinResult?.id || joinResult?.gid || '');
-    if (ret && ret !== '[object Object]') groupJid = String(ret);
+    if (ret && ret !== '[object Object]' && String(ret)!==groupJid) throw new Error('O convite retornou um grupo diferente do esperado.');
   } catch (e) { joinError = e; }
 
   // A entrada pode levar alguns segundos para aparecer na sessão do WhatsApp.
   for (let i = 0; i < 15; i += 1) {
     const ok = await participating();
-    if (ok) return ok;
+    if (ok) return {...ok,newlyJoined:true};
     await new Promise(r => setTimeout(r, 800));
   }
 
@@ -150,6 +155,7 @@ async function getGroups() {
 }
 
 export function createControlRegistry({ apiKey }) {
+  if (!reservasRecuperadas) { recuperarReservasAluguel(); reservasRecuperadas = true; }
   const actions = new Map();
 
   const register = (name, config) => {
@@ -405,8 +411,21 @@ export function createControlRegistry({ apiKey }) {
       if(String(current.cliente||'').replace(/\D/g,'')!==phone) throw new Error('Este aluguel não pertence à sua conta.');
       const match=String(args?.inviteLink||'').match(/chat\.whatsapp\.com\/([A-Za-z0-9_-]+)/i); if(!match?.[1]) throw new Error('Link de grupo inválido.');
       const conn=getSocket(); if(!conn) throw new Error('Rayssa está offline.');
-      const joined=await joinGroupVerified(conn,match[1]);
-      const result=transferirGrupoAluguel(current.group_jid,joined.groupJid,joined.groupName); if(!result?.ok) throw new Error(result?.msg||'Não foi possível trocar o grupo.');
+      const verifyDestination=(groupJid)=>{
+        const latest=getAluguel(current.group_jid);
+        if(!latest||String(latest.cliente||'').replace(/\D/g,'')!==phone) throw new Error('O aluguel mudou durante a operação. Atualize os grupos.');
+        if(groupJid!==current.group_jid&&getAluguel(groupJid)) throw new Error('O grupo de destino já possui aluguel ativo.');
+      };
+      let joined;
+      try {
+        joined=await joinGroupVerified(conn,match[1],verifyDestination);
+        verifyDestination(joined.groupJid);
+        const result=transferirGrupoAluguel(current.group_jid,joined.groupJid,joined.groupName);
+        if(!result?.ok) throw new Error(result?.msg||'Não foi possível trocar o grupo.');
+      } catch(error) {
+        if(joined?.newlyJoined&&!getAluguel(joined.groupJid)) {try{await conn.groupLeave(joined.groupJid)}catch{}}
+        throw error;
+      }
       rentLog('member.move_group',current,{groupName:joined.groupName,detail:'Grupo alterado pelo assinante no site'});
       if(current.group_jid!==joined.groupJid){try{await conn.groupLeave(current.group_jid)}catch{}}
       return { ok:true, rentToken:makeToken(apiKey,joined.groupJid,'rent'), groupName:joined.groupName };
@@ -531,12 +550,30 @@ export function createControlRegistry({ apiKey }) {
       if (!match?.[1]) throw new Error('Link de grupo inválido.');
       const conn = getSocket();
       if (!conn) throw new Error('Rayssa está offline.');
-      const joined = await joinGroupVerified(conn, match[1]);
-      const groupJid = joined.groupJid;
-      const groupName = joined.groupName;
       const jid = `${phone}@s.whatsapp.net`;
-      const result = comprarAluguel(jid, groupJid, planId);
-      if (!result?.ok) throw new Error(result?.msg || 'Não foi possível concluir a compra com saldo.');
+      const orderId = String(args?.orderId||'');
+      const product = `Aluguel ${plan.label}`;
+      // Débito reservado antes de qualquer chamada ao WhatsApp. O saldo não pode
+      // ser gasto por uma segunda compra enquanto a entrada está pendente.
+      reservarAluguel(jid, Number(plan.precoRC), product, orderId);
+      let joined, result;
+      try {
+        joined = await joinGroupVerified(conn, match[1]);
+        result = db.transaction(() => {
+          const rent = addAluguel(joined.groupJid, jid, Number(plan.horas));
+          setNomeGrupo(joined.groupJid, joined.groupName);
+          const payment = confirmarReservaAluguel(jid, product, orderId);
+          return {...rent,...payment};
+        })();
+      } catch (error) {
+        // Somente uma reserva pendente pode ser estornada, mesmo após repetição.
+        estornarReservaAluguel(jid, orderId);
+        if (joined?.newlyJoined && !getAluguel(joined.groupJid)) {
+          try { await conn.groupLeave(joined.groupJid); } catch (e) { logger.warn(`[ALUGUEL] Falha ao sair após compra cancelada: ${e.message}`); }
+        }
+        throw error;
+      }
+      const {groupJid,groupName}=joined;
       try { await conn.sendMessage(groupJid, { text: `🩷 *RAYSSA MD ATIVA*\n\nPlano: *${plan.label}*\nValidade adicionada: *${plan.dias} dias*\nStatus: *ativo*` }); } catch {}
       const expiresAt = Number(result.total || 0) >= HORAS_INFINITO ? 0 : Date.now() + Math.max(0, Number(result.total || plan.horas || 0)) * 3600000;
       return { ok: true, groupName, expiresAt, plan: { id: Number(plan.id), label: String(plan.label), days: Number(plan.dias), price: Number(plan.precoRC) }, balance: Number(result.saldo || 0), renewed: Boolean(result.renovado), cashback: Number(result.cashback || 0) };

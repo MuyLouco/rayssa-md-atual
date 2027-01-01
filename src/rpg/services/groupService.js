@@ -43,8 +43,13 @@ async function getOrCreateGroup(groupId) {
 
 async function isRpgEnabled(groupId) {
   const row = getCfg.get(groupId, RPG_ENABLED_KEY);
-  if (!row) return true;
-  return row.value !== "0" && row.value !== "false" && row.value !== "off";
+  // Opt-in: grupos sem configuração (e valores inválidos) começam desligados.
+  return ["1", "true", "on"].includes(String(row?.value ?? "").trim().toLowerCase());
+}
+
+// Reseta somente o opt-in na entrada real da própria conta; não cria perfil/jogadores.
+function disableRpgOnJoin(groupId) {
+  if (String(groupId||'').endsWith('@g.us')) setCfg.run(groupId, RPG_ENABLED_KEY, '0');
 }
 
 async function setRpgEnabled(groupId, enabled) {
@@ -63,4 +68,4 @@ async function updateGroupConfig(groupId, patch) {
   return group;
 }
 
-export { getOrCreateGroup, isRpgEnabled, setRpgEnabled, updateGroupConfig, defaultGroupConfig };
+export { getOrCreateGroup, isRpgEnabled, setRpgEnabled, disableRpgOnJoin, updateGroupConfig, defaultGroupConfig };

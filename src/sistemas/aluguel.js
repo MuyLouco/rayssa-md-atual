@@ -463,6 +463,7 @@ function getLastList(userJid) { return _lastList.get(userJid) || null; }
 //  COMPRA via SALDO  (Raycoin)
 // =====================================================================
 function comprarAluguel(userJid, groupJid, planoId) {
+  return db.transaction(() => {
   const plano = getPlanosAluguel().find(p => p.id === Number(planoId));
   if (!plano) return { ok: false, msg: "Plano de aluguel inválido" };
 
@@ -488,6 +489,7 @@ function comprarAluguel(userJid, groupJid, planoId) {
     transferido:   r.transferido,
     total:         r.total,
   };
+  })();
 }
 
 function usarCreditoCortesia(userJid, groupJid, horas = 24) {
