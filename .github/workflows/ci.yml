@@ -25,3 +25,6 @@ jobs:
         run: npm run check
       - name: Testar leitura de áudio enviado
         run: node --test tests/call-attachment.test.js tests/call-player.test.js tests/zone-diagnostics.test.js tests/zone-media.test.js
+
+      - name: Testar aluguel seguro e Ray City opt-in
+        run: node scripts/test-rent-safety.mjs
